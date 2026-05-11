@@ -1,0 +1,2927 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ativo Securitário · Lâmina</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+  // PDF.js worker (mesma versão do bundle)
+  if(window['pdfjsLib']){
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+      'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  }
+</script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@500;700;800&family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,700&display=swap');
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+
+  /* === THEMES BY HOUR === */
+  /* madrugada: 0-5  · manhã: 6-11 · tarde: 12-17 · noite: 18-23 */
+  :root[data-theme="madrugada"]{
+    --bg:#06080F; --surface:#0D111C; --surface-2:#121726; --border:rgba(120,140,200,0.10);
+    --text:#E8ECF8; --muted:#6B7290; --muted-2:#8B92B0;
+    --accent:#7C8FFF; --accent-2:#4A5FD9;
+    --c1:#7C8FFF; --c2:#52E1B6; --c3:#FFB454; --c4:#FF7B9C; --c5:#B594FF;
+    --hue-shift:rgba(124,143,255,0.06);
+    --grad-1:radial-gradient(ellipse at top left,rgba(124,143,255,0.12) 0%,transparent 60%),
+              radial-gradient(ellipse at bottom right,rgba(74,95,217,0.08) 0%,transparent 50%);
+    --period-label:"Madrugada";
+  }
+  :root[data-theme="manha"]{
+    --bg:#F0F4FA; --surface:#FFFFFF; --surface-2:#E6EDF8; --border:rgba(30,60,120,0.10);
+    --text:#0F1A2E; --muted:#5A6A80; --muted-2:#7A8A9A;
+    --accent:#1A6FBF; --accent-2:#0E4F8A;
+    --c1:#1A6FBF; --c2:#0E7C66; --c3:#B45309; --c4:#6D28D9; --c5:#9F1239;
+    --hue-shift:rgba(26,111,191,0.06);
+    --grad-1:radial-gradient(ellipse at top left,rgba(100,160,255,0.14) 0%,transparent 55%),
+              radial-gradient(ellipse at bottom right,rgba(14,124,102,0.07) 0%,transparent 45%);
+    --period-label:"Manhã";
+  }
+  :root[data-theme="tarde"]{
+    --bg:#EDF4F2; --surface:#FFFFFF; --surface-2:#DFF0EC; --border:rgba(10,80,70,0.10);
+    --text:#0A1F1C; --muted:#4A6A64; --muted-2:#6A8A84;
+    --accent:#0D7A6A; --accent-2:#095E52;
+    --c1:#0D7A6A; --c2:#1A6FBF; --c3:#B45309; --c4:#9F1239; --c5:#6D28D9;
+    --hue-shift:rgba(13,122,106,0.06);
+    --grad-1:radial-gradient(ellipse at top right,rgba(13,122,106,0.12) 0%,transparent 55%),
+              radial-gradient(ellipse at bottom left,rgba(26,111,191,0.06) 0%,transparent 50%);
+    --period-label:"Tarde";
+  }
+  :root[data-theme="noite"]{
+    --bg:#0C0D10; --surface:#13151A; --surface-2:#1A1D24; --border:rgba(255,255,255,0.07);
+    --text:#E8E9EC; --muted:#6B7280; --muted-2:#8A91A0;
+    --accent:#378ADD; --accent-2:#1D6BBF;
+    --c1:#378ADD; --c2:#1D9E75; --c3:#BA7517; --c4:#7F77DD; --c5:#D4537E;
+    --hue-shift:rgba(55,138,221,0.06);
+    --grad-1:radial-gradient(ellipse at top left,rgba(55,138,221,0.10) 0%,transparent 60%),
+              radial-gradient(ellipse at bottom right,rgba(127,119,221,0.06) 0%,transparent 50%);
+    --period-label:"Noite";
+  }
+
+  body{
+    background:var(--bg); color:var(--text);
+    font-family:'DM Mono',ui-monospace,monospace;
+    min-height:100vh; padding:28px 22px 56px;
+    background-image:var(--grad-1); background-attachment:fixed;
+    transition:background-color .6s,color .6s;
+  }
+
+  /* === HEADER === */
+  header{
+    display:flex; align-items:flex-end; justify-content:space-between;
+    flex-wrap:wrap; gap:12px; margin-bottom:32px;
+    border-bottom:1px solid var(--border); padding-bottom:18px;
+    position:relative;
+  }
+  .brand-block{display:flex;flex-direction:column;gap:4px;}
+  .brand{
+    font-family:'Syne',sans-serif; font-size:28px; font-weight:800;
+    letter-spacing:-1px; line-height:1; color:var(--text);
+  }
+  .brand .accent{color:var(--accent);}
+  .brand sup{font-size:10px; font-weight:500; color:var(--muted); letter-spacing:2px; text-transform:uppercase; margin-left:8px;}
+  .brand-sub{
+    font-family:'Fraunces',serif; font-style:italic; font-weight:300;
+    font-size:13px; color:var(--muted-2); letter-spacing:.2px;
+  }
+  .ts{
+    font-size:10px; color:var(--muted); letter-spacing:1.5px; text-transform:uppercase;
+    text-align:right; line-height:1.6;
+  }
+  .ts strong{color:var(--accent); font-weight:500;}
+  .theme-pill{
+    display:inline-block; font-size:9px; padding:3px 10px; border-radius:99px;
+    background:var(--hue-shift); color:var(--accent); border:1px solid var(--border);
+    margin-top:6px; letter-spacing:1.5px;
+  }
+
+  /* === Disclaimer (fund-prospectus style, EN) === */
+  .disclaimer{
+    flex-basis:100%; margin-top:14px; padding-top:12px;
+    border-top:1px dashed var(--border);
+    font-family:'Fraunces',serif; font-style:italic; font-weight:300;
+    font-size:10px; line-height:1.55; letter-spacing:.2px;
+    color:var(--muted-2); max-width:920px;
+  }
+  .disclaimer .marker{
+    display:inline-block; font-family:'DM Mono',monospace; font-style:normal;
+    font-weight:500; font-size:8px; letter-spacing:1.8px; text-transform:uppercase;
+    color:var(--muted); border:1px solid var(--border); border-radius:3px;
+    padding:1px 6px; margin-right:8px; vertical-align:1px;
+  }
+
+  /* === SCENARIO TABS === */
+  .scenario-nav{
+    display:flex; gap:6px; margin-bottom:28px; padding:5px;
+    background:var(--surface); border:1px solid var(--border); border-radius:12px;
+  }
+  .scn-btn{
+    flex:1; padding:11px 16px; border-radius:8px; border:none; background:transparent;
+    color:var(--muted); font-family:'DM Mono',monospace; font-size:11px;
+    letter-spacing:1.5px; cursor:pointer; text-transform:uppercase;
+    transition:all .25s ease; font-weight:500;
+  }
+  .scn-btn.active{
+    background:var(--hue-shift); color:var(--accent);
+    box-shadow:inset 0 0 0 1px var(--accent);
+  }
+  .scn-btn:hover:not(.active){color:var(--text);}
+  .scn-panel{display:none;}
+  .scn-panel.active{display:block; animation:fadeIn .4s ease;}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:translateY(0);}}
+
+  /* === INPUT CARD === */
+  .input-card{
+    background:var(--surface); border:1px solid var(--border); border-radius:14px;
+    padding:24px; margin-bottom:24px; position:relative; overflow:hidden;
+  }
+  .input-card::before{
+    content:''; position:absolute; inset:0 0 auto 0; height:2px;
+    background:linear-gradient(90deg,transparent,var(--accent),transparent);
+    opacity:.4;
+  }
+  .input-title{
+    font-family:'Syne',sans-serif; font-size:11px; font-weight:700;
+    letter-spacing:3px; text-transform:uppercase; color:var(--muted);
+    margin-bottom:18px; display:flex; align-items:center; gap:10px;
+  }
+  .input-title::before{
+    content:''; width:18px; height:2px; background:var(--accent); border-radius:1px;
+  }
+  .input-grid{
+    display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr));
+    gap:14px; margin-bottom:18px;
+  }
+  .input-field{display:flex;flex-direction:column;gap:6px;}
+  .input-field label{
+    font-size:9px; letter-spacing:1.5px; color:var(--muted);
+    text-transform:uppercase; font-weight:500;
+  }
+  .input-field input,.input-field select{
+    background:var(--bg); color:var(--text);
+    border:1px solid var(--border); border-radius:8px;
+    padding:10px 12px; font-size:13px; font-family:'DM Mono',monospace;
+    outline:none; transition:border-color .2s,box-shadow .2s;
+    width:100%; color-scheme:dark;
+  }
+  :root[data-theme="manha"] .input-field input,:root[data-theme="manha"] .input-field select,
+  :root[data-theme="tarde"] .input-field input,:root[data-theme="tarde"] .input-field select{color-scheme:light;}
+  .input-field input:focus,.input-field select:focus{
+    border-color:var(--accent); box-shadow:0 0 0 3px var(--hue-shift);
+  }
+  .input-field input.calc{color:var(--muted);background:var(--surface-2);}
+  .input-field .input-help{font-size:9px;color:var(--muted-2);letter-spacing:.5px;margin-top:2px;}
+  .input-row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;}
+  .btn{
+    background:var(--hue-shift); color:var(--accent);
+    border:1px solid var(--border); border-radius:8px;
+    padding:10px 22px; font-size:11px; font-family:'DM Mono',monospace;
+    cursor:pointer; letter-spacing:1.5px; text-transform:uppercase;
+    transition:all .2s; font-weight:500;
+  }
+  .btn:hover{background:var(--accent);color:var(--bg);}
+  .btn-ghost{background:transparent;color:var(--muted);}
+  .btn-ghost:hover{color:var(--text);background:var(--surface-2);}
+  .msg{font-size:11px;padding:6px 14px;border-radius:8px;display:none;letter-spacing:.5px;}
+  .msg.ok{background:rgba(29,158,117,0.15);color:#1D9E75;border:1px solid rgba(29,158,117,0.3);}
+  .msg.err{background:rgba(226,75,74,0.12);color:#E24B4A;border:1px solid rgba(226,75,74,0.3);}
+
+  /* === KPI CARDS (top summary) === */
+  .kpi-row{
+    display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr));
+    gap:14px; margin-bottom:28px;
+  }
+  .kpi-card{
+    background:var(--surface); border:1px solid var(--border); border-radius:12px;
+    padding:18px 20px; position:relative; overflow:hidden;
+    transition:transform .2s,border-color .2s;
+  }
+  .kpi-card:hover{transform:translateY(-2px); border-color:var(--accent);}
+  .kpi-card .lbl{
+    font-size:9px; letter-spacing:1.8px; color:var(--muted);
+    text-transform:uppercase; margin-bottom:10px; font-weight:500;
+  }
+  .kpi-card .val{
+    font-family:'Syne',sans-serif; font-size:22px; font-weight:700;
+    letter-spacing:-.5px; color:var(--text); line-height:1.1;
+  }
+  .kpi-card .val.small{font-size:18px;}
+  .kpi-card .sub{
+    font-size:10px; color:var(--muted-2); margin-top:4px; letter-spacing:.3px;
+  }
+  .kpi-card.accent .val{color:var(--accent);}
+  .kpi-card.green .val{color:var(--c2);}
+  .kpi-card.amber .val{color:var(--c3);}
+  .kpi-card.purple .val{color:var(--c5);}
+
+  /* === CHART CARD === */
+  .chart-section{margin-bottom:28px;}
+  .chart-card{
+    background:var(--surface); border:1px solid var(--border); border-radius:14px;
+    padding:22px; position:relative;
+  }
+  .chart-head{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px;margin-bottom:16px;}
+  .chart-title-block{display:flex;flex-direction:column;gap:4px;}
+  .chart-title{
+    font-family:'Syne',sans-serif; font-size:15px; font-weight:700;
+    letter-spacing:-.3px; color:var(--text);
+  }
+  .chart-sub{font-size:10px;color:var(--muted);letter-spacing:.5px;}
+  .toggles{display:flex;flex-wrap:wrap;gap:6px;}
+  .tog{
+    display:flex; align-items:center; gap:6px; cursor:pointer;
+    padding:5px 11px; border-radius:99px; border:1px solid;
+    font-size:10px; user-select:none; transition:opacity .2s;
+    font-family:'DM Mono',monospace; letter-spacing:.5px;
+  }
+  .tog .dash{width:14px;height:2px;border-radius:1px;display:inline-block;flex-shrink:0;}
+  .tog.off{opacity:.32;}
+  .chart-wrap{position:relative;width:100%;height:340px;}
+  .chart-wrap.tall{height:420px;}
+  .axis-labels{display:flex;justify-content:space-between;margin-top:8px;font-size:9px;letter-spacing:.5px;}
+
+  /* === Range zoom controller per-chart === */
+  .range-ctrl{
+    display:flex; align-items:center; gap:6px;
+    background:var(--surface-2); border:1px solid var(--border);
+    border-radius:8px; padding:4px 6px;
+    font-size:10px; letter-spacing:.5px;
+  }
+  .range-ctrl .lbl-tiny{color:var(--muted);text-transform:uppercase;letter-spacing:1.2px;font-size:9px;}
+  .range-ctrl select{
+    background:transparent; color:var(--text); border:none;
+    font-family:'DM Mono',monospace; font-size:11px;
+    padding:2px 2px; outline:none; cursor:pointer;
+    font-variant-numeric:tabular-nums;
+  }
+  .range-ctrl select:hover{color:var(--accent);}
+  .range-ctrl .arrow{color:var(--muted);font-size:10px;}
+  .lock-btn{
+    background:transparent; border:1px solid var(--border);
+    color:var(--muted); border-radius:7px; padding:6px 8px;
+    cursor:pointer; font-family:'DM Mono',monospace; font-size:13px;
+    transition:all .2s; display:flex; align-items:center; justify-content:center;
+    width:30px; height:28px;
+  }
+  .lock-btn:hover{color:var(--text); border-color:var(--muted-2);}
+  .lock-btn.on{
+    background:var(--hue-shift); color:var(--accent);
+    border-color:var(--accent);
+  }
+  .chart-controls{
+    display:flex; align-items:center; gap:8px; flex-wrap:wrap;
+    margin-bottom:14px;
+  }
+
+  /* Y-axis range controller */
+  .yrange-ctrl{
+    display:flex; align-items:center; gap:6px;
+    background:var(--surface-2); border:1px solid var(--border);
+    border-radius:8px; padding:4px 6px;
+    font-size:10px; letter-spacing:.5px;
+  }
+  .yrange-ctrl .axis-tag{
+    color:var(--muted); text-transform:uppercase; font-weight:500;
+    letter-spacing:1.5px; font-size:9px; padding:0 2px;
+  }
+  .yrange-ctrl .axis-tag.left{color:var(--c1);}
+  .yrange-ctrl .axis-tag.right{color:var(--c4);}
+  .yrange-ctrl input[type=number]{
+    background:transparent; color:var(--text); border:none;
+    font-family:'DM Mono',monospace; font-size:11px;
+    padding:2px 2px; outline:none; width:62px;
+    font-variant-numeric:tabular-nums; text-align:center;
+    -moz-appearance:textfield;
+  }
+  .yrange-ctrl input[type=number]::-webkit-inner-spin-button,
+  .yrange-ctrl input[type=number]::-webkit-outer-spin-button{
+    -webkit-appearance:none; margin:0;
+  }
+  .yrange-ctrl input[type=number]:focus{color:var(--accent);}
+  .yrange-ctrl input[type=number]::placeholder{color:var(--muted);opacity:.5;}
+  .yreset-btn{
+    background:transparent; border:1px solid var(--border);
+    color:var(--muted); border-radius:7px; padding:0;
+    cursor:pointer; font-family:'DM Mono',monospace; font-size:13px;
+    transition:all .2s; display:flex; align-items:center; justify-content:center;
+    width:28px; height:28px; font-weight:500;
+  }
+  .yreset-btn:hover{color:var(--accent); border-color:var(--accent); transform:rotate(-180deg);}
+
+  /* === TABLE === */
+  .table-wrap{
+    overflow:auto; max-height:480px; border:1px solid var(--border);
+    border-radius:12px; background:var(--surface); margin-top:14px;
+  }
+  table{width:100%;border-collapse:collapse;font-size:11px;}
+  thead{position:sticky;top:0;z-index:5;background:var(--surface);}
+  th{
+    padding:11px 10px; text-align:right; font-weight:500; font-size:9px;
+    letter-spacing:1.5px; text-transform:uppercase; color:var(--muted);
+    white-space:nowrap; border-bottom:1px solid var(--border);
+    background:var(--surface);
+  }
+  th:first-child,th.l{text-align:left;}
+  td{
+    padding:8px 10px; text-align:right; white-space:nowrap;
+    border-bottom:1px solid rgba(128,128,128,0.06);
+    font-variant-numeric:tabular-nums;
+  }
+  td:first-child,td.l{text-align:left;color:var(--muted);}
+  tbody tr:hover{background:var(--hue-shift);}
+  tbody tr.milestone{background:var(--hue-shift);}
+  tbody tr.milestone td{font-weight:500;color:var(--text);}
+  tbody tr.milestone td:first-child{color:var(--accent);}
+  tbody tr.today{
+    background:linear-gradient(90deg, rgba(255,255,255,0.04) 0%, var(--hue-shift) 100%);
+    border-left:2px solid var(--c5);
+  }
+  tbody tr.today td{font-weight:500; color:var(--text);}
+  .today-tag{
+    display:inline-block; font-size:8px; padding:1px 6px; border-radius:99px;
+    background:var(--c5); color:#fff; font-family:'DM Mono',monospace;
+    letter-spacing:1px; text-transform:uppercase; margin-left:6px;
+    vertical-align:1px; font-weight:500;
+  }
+
+  /* === Salvar Exibição === */
+  .save-view-bar{
+    display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+    margin:0 0 20px; padding:10px 16px;
+    background:var(--surface); border:1px solid var(--border); border-radius:10px;
+  }
+  .save-view-bar .lbl{font-size:10px;color:var(--muted);letter-spacing:1.2px;text-transform:uppercase;flex:1;}
+  .btn-save-view{
+    display:flex; align-items:center; gap:6px;
+    background:var(--hue-shift); color:var(--accent);
+    border:1px solid var(--accent); border-radius:8px;
+    padding:7px 16px; font-size:10px; font-family:'DM Mono',monospace;
+    cursor:pointer; letter-spacing:1.5px; text-transform:uppercase;
+    transition:all .2s; font-weight:500;
+  }
+  .btn-save-view:hover{background:var(--accent);color:var(--bg);}
+  .btn-restore-view{
+    background:transparent; color:var(--muted);
+    border:1px solid var(--border); border-radius:8px;
+    padding:7px 14px; font-size:10px; font-family:'DM Mono',monospace;
+    cursor:pointer; letter-spacing:1.5px; text-transform:uppercase;
+    transition:all .2s;
+  }
+  .btn-restore-view:hover{color:var(--text); border-color:var(--muted);}
+  .save-view-badge{
+    font-size:9px; padding:2px 9px; border-radius:99px;
+    background:rgba(29,158,117,0.15); color:#1D9E75;
+    border:1px solid rgba(29,158,117,0.3);
+    letter-spacing:1px; opacity:0; transition:opacity .5s;
+    pointer-events:none;
+  }
+  .save-view-badge.show{opacity:1;}
+
+  /* === SECTION HEADERS === */
+  .section-title{
+    font-family:'Syne',sans-serif; font-size:11px; font-weight:700;
+    letter-spacing:3px; text-transform:uppercase; color:var(--muted);
+    margin-bottom:14px; display:flex; align-items:center; gap:12px;
+  }
+  .section-title::after{
+    content:''; flex:1; height:1px; background:var(--border);
+  }
+
+  /* === EMPTY STATE === */
+  .empty-state{
+    text-align:center; padding:60px 30px;
+    background:var(--surface); border:1px dashed var(--border); border-radius:14px;
+  }
+  .empty-state h3{
+    font-family:'Syne',sans-serif; font-size:18px; font-weight:700;
+    margin-bottom:8px; color:var(--text); letter-spacing:-.5px;
+  }
+  .empty-state p{font-size:12px; color:var(--muted); max-width:420px; margin:0 auto; line-height:1.6;}
+  .empty-state .icon{font-size:42px; margin-bottom:14px; opacity:.3;}
+
+  /* === Acompanhar: uploader / search === */
+  .toolbar-row{
+    display:flex; align-items:center; gap:12px; flex-wrap:wrap;
+    margin-bottom:18px;
+  }
+  .upload-zone{
+    flex:1; min-width:240px;
+    background:var(--surface); border:1.5px dashed var(--border);
+    border-radius:12px; padding:14px 18px; cursor:pointer;
+    display:flex; align-items:center; gap:12px;
+    transition:all .2s;
+  }
+  .upload-zone:hover{border-color:var(--accent); background:var(--hue-shift);}
+  .upload-zone.drag{border-color:var(--accent); background:var(--hue-shift); transform:scale(1.01);}
+  .upload-zone .ic{font-size:24px; color:var(--accent);}
+  .upload-zone .txt{display:flex; flex-direction:column; gap:2px;}
+  .upload-zone .txt .t1{font-family:'Syne',sans-serif; font-weight:700; font-size:13px; color:var(--text);}
+  .upload-zone .txt .t2{font-size:10px; color:var(--muted); letter-spacing:.5px;}
+  .upload-zone input[type=file]{display:none;}
+  .search-box{
+    flex:1; min-width:200px; position:relative;
+  }
+  .search-box input{
+    width:100%; background:var(--surface); color:var(--text);
+    border:1px solid var(--border); border-radius:10px;
+    padding:12px 16px 12px 38px; font-size:12px;
+    font-family:'DM Mono',monospace; outline:none;
+    transition:border-color .2s;
+  }
+  .search-box input:focus{border-color:var(--accent);}
+  .search-box::before{
+    content:'⌕'; position:absolute; left:14px; top:50%;
+    transform:translateY(-50%); color:var(--muted); font-size:14px;
+  }
+
+  /* === Card list of saved ativos === */
+  .ativo-card{
+    background:var(--surface); border:1px solid var(--border); border-radius:12px;
+    padding:16px 20px; cursor:pointer; transition:all .2s;
+    display:grid; grid-template-columns:1fr auto; gap:14px; align-items:center;
+  }
+  .ativo-card:hover{border-color:var(--accent); transform:translateX(4px);}
+  .ativo-card .left{display:flex;flex-direction:column;gap:6px;min-width:0;}
+  .ativo-card .name{font-family:'Syne',sans-serif;font-weight:700;font-size:14px;color:var(--text);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .ativo-card .ids{display:flex;gap:14px;flex-wrap:wrap;font-size:10px;color:var(--muted-2);letter-spacing:.5px;}
+  .ativo-card .ids span strong{color:var(--text);font-family:'DM Mono',monospace;font-weight:500;}
+  .ativo-card .right{display:flex;flex-direction:column;align-items:flex-end;gap:4px;}
+  .ativo-card .badge-prod{
+    font-size:9px; padding:2px 8px; border-radius:99px; letter-spacing:1.5px;
+    background:var(--hue-shift); color:var(--accent); border:1px solid var(--border);
+  }
+  .ativo-card .meta-dates{font-size:9px;color:var(--muted);letter-spacing:.5px;text-align:right;line-height:1.5;}
+
+  /* === Import preview modal-style === */
+  .import-preview{
+    background:var(--surface); border:1px solid var(--accent); border-radius:14px;
+    padding:24px; margin-bottom:18px;
+    box-shadow:0 0 0 4px var(--hue-shift);
+  }
+  .import-preview h3{
+    font-family:'Syne',sans-serif; font-size:15px; font-weight:700;
+    margin-bottom:6px; color:var(--text); letter-spacing:-.3px;
+  }
+  .import-preview .sub{font-size:11px; color:var(--muted); margin-bottom:18px;}
+  .extracted-grid{
+    display:grid; grid-template-columns:repeat(auto-fill,minmax(160px,1fr));
+    gap:10px; margin-bottom:18px;
+    background:var(--surface-2); border-radius:10px; padding:14px;
+  }
+  .extracted-cell{display:flex; flex-direction:column; gap:3px;}
+  .extracted-cell .k{font-size:9px; color:var(--muted); letter-spacing:1.5px; text-transform:uppercase;}
+  .extracted-cell .v{font-size:12px; color:var(--text); font-variant-numeric:tabular-nums;}
+  .extracted-cell .v.warn{color:#BA7517;}
+
+  /* === IPCA Apólice card (detail view) === */
+  .ipca-apolice-card{
+    background:linear-gradient(135deg, var(--hue-shift), transparent);
+    border:1px solid var(--accent); border-radius:14px;
+    padding:18px 22px; margin-bottom:22px;
+    display:grid; grid-template-columns:1fr auto; gap:18px; align-items:center;
+  }
+  .ipca-apolice-card .ipca-num{
+    font-family:'Syne',sans-serif; font-size:32px; font-weight:800;
+    color:var(--accent); letter-spacing:-1px; line-height:1;
+  }
+  .ipca-apolice-card .ipca-lbl{
+    font-size:10px; letter-spacing:1.8px; color:var(--muted);
+    text-transform:uppercase; font-weight:500; margin-bottom:6px;
+  }
+  .ipca-apolice-card .ipca-sub{font-size:10px; color:var(--muted-2); margin-top:6px; max-width:320px; line-height:1.5;}
+  .ipca-apolice-card .ipca-input-block{display:flex; flex-direction:column; gap:6px; align-items:flex-end;}
+  .ipca-apolice-card .ipca-input-block label{
+    font-size:9px; letter-spacing:1.5px; color:var(--muted); text-transform:uppercase;
+  }
+  .ipca-apolice-card .ipca-input-block input{
+    background:var(--surface); border:1px solid var(--border); border-radius:8px;
+    color:var(--text); font-family:'DM Mono',monospace; font-size:14px; font-weight:500;
+    padding:8px 12px; width:110px; text-align:center; outline:none;
+    transition:border-color .2s;
+  }
+  .ipca-apolice-card .ipca-input-block input:focus{border-color:var(--accent);}
+  .ipca-apolice-card .ipca-input-block .help{font-size:9px; color:var(--muted-2); letter-spacing:.5px; max-width:140px; text-align:right;}
+
+  /* === Confirmation modal === */
+  .modal-overlay{
+    position:fixed; inset:0; background:rgba(0,0,0,0.6); z-index:100;
+    display:none; align-items:center; justify-content:center; padding:20px;
+    backdrop-filter:blur(4px);
+  }
+  .modal-overlay.show{display:flex;}
+  .modal-box{
+    background:var(--surface); border:1px solid var(--border); border-radius:14px;
+    padding:24px 28px; max-width:480px; width:100%;
+    box-shadow:0 20px 60px rgba(0,0,0,0.4);
+  }
+  .modal-box h3{font-family:'Syne',sans-serif;font-size:16px;font-weight:700;margin-bottom:10px;}
+  .modal-box p{font-size:12px;color:var(--muted-2);line-height:1.6;margin-bottom:18px;}
+  .modal-box .actions{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;}
+
+  /* === ATIVO ITEM (acompanhar) === */
+  .ativo-list{display:grid;gap:12px;margin-top:18px;}
+  .ativo-item{
+    background:var(--surface); border:1px solid var(--border); border-radius:12px;
+    padding:16px 18px; display:flex; justify-content:space-between; align-items:center;
+    cursor:pointer; transition:all .2s;
+  }
+  .ativo-item:hover{border-color:var(--accent);transform:translateX(3px);}
+  .ativo-item .name{font-family:'Syne',sans-serif;font-weight:700;font-size:14px;}
+  .ativo-item .meta{font-size:10px;color:var(--muted);letter-spacing:.5px;margin-top:3px;}
+  .ativo-item .chev{color:var(--muted);font-size:18px;}
+
+  /* === SUMMARY GRID FOR PROFILE === */
+  .summary-grid{
+    display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin:18px 0;
+  }
+  .sg-cell{
+    background:var(--surface-2); border-radius:10px; padding:14px;
+  }
+  .sg-cell .yr{font-size:10px;color:var(--muted);letter-spacing:1.5px;text-transform:uppercase;font-weight:500;margin-bottom:8px;}
+  .sg-cell .yr strong{color:var(--accent);font-weight:600;}
+  .sg-cell .row{display:flex;justify-content:space-between;font-size:11px;padding:3px 0;}
+  .sg-cell .row .k{color:var(--muted-2);}
+  .sg-cell .row .v{color:var(--text);font-variant-numeric:tabular-nums;}
+
+  @media(max-width:780px){
+    body{padding:18px 14px;}
+    .brand{font-size:22px;}
+    .summary-grid{grid-template-columns:1fr;}
+    .input-grid{grid-template-columns:repeat(2,1fr);}
+  }
+
+  /* warning when no data available for selected profile */
+  .warning-banner{
+    background:rgba(186,117,23,0.12); border:1px solid rgba(186,117,23,0.4);
+    color:#BA7517; padding:12px 16px; border-radius:10px;
+    font-size:11px; line-height:1.6; letter-spacing:.3px;
+    margin-bottom:18px;
+  }
+  .warning-banner strong{font-weight:600;}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand-block">
+    <div class="brand">Ativo<span class="accent">.Securitário</span><sup>v1</sup></div>
+    <div class="brand-sub">Lâmina dinâmica · Análise de WL05 / WL10 / WV10</div>
+  </div>
+  <div class="ts">
+    <div id="ts-date">—</div>
+    <div id="ts-time"><strong>—</strong></div>
+    <div class="theme-pill" id="theme-pill">—</div>
+  </div>
+  <p class="disclaimer">
+    <span class="marker">Disclaimer</span>
+    Projections rely on post-fixed indices (IPCA, CDI) and historical reference rates. Past performance is not indicative of future results, and no return is guaranteed. Figures shown are illustrative simulations intended solely for financial-planning purposes and should not be construed as investment advice or a recommendation to purchase any insurance or financial product.
+  </p>
+</header>
+
+<!-- ═════ SCENARIO NAV ═════ -->
+<nav class="scenario-nav">
+  <button class="scn-btn active" data-scn="novo">⊕ Novo Ativo</button>
+  <button class="scn-btn" data-scn="acompanhar">↻ Acompanhar Ativo</button>
+</nav>
+
+<!-- ═════ NOVO ATIVO ═════ -->
+<section id="scn-novo" class="scn-panel active">
+
+  <div class="input-card">
+    <div class="input-title">Dados do segurado &amp; produto</div>
+    <div class="input-grid">
+      <div class="input-field">
+        <label>Nome</label>
+        <input type="text" id="in-nome" placeholder="Ex: João Silva" autocomplete="off">
+      </div>
+      <div class="input-field">
+        <label>Data de nascimento</label>
+        <input type="date" id="in-dob">
+      </div>
+      <div class="input-field">
+        <label>ou Idade (anos)</label>
+        <input type="number" id="in-idade" min="14" max="70" placeholder="40">
+        <span class="input-help">14 → 70 anos</span>
+      </div>
+      <div class="input-field">
+        <label>Sexo</label>
+        <select id="in-sexo">
+          <option value="M">Masculino</option>
+          <option value="F">Feminino</option>
+        </select>
+      </div>
+      <div class="input-field">
+        <label>Produto</label>
+        <select id="in-prod">
+          <option value="WL05">WL05</option>
+          <option value="WL10" selected>WL10</option>
+          <option value="WV10">WV10</option>
+        </select>
+      </div>
+      <div class="input-field">
+        <label>Classe de Ajuste</label>
+        <select id="in-classe">
+          <option value="STANDARD">Standard</option>
+        </select>
+      </div>
+      <div class="input-field">
+        <label>Capital Segurado (R$)</label>
+        <input type="number" id="in-cs" value="1000000" min="0" step="10000">
+      </div>
+      <div class="input-field">
+        <label>IPCA 10YA (%)</label>
+        <input type="number" id="in-ipca" value="5.14" step="0.01" placeholder="5,14">
+        <span class="input-help">Em branco → 0%</span>
+      </div>
+      <div class="input-field">
+        <label>CDI 10YA (%)</label>
+        <input type="number" id="in-cdi" value="9.9" step="0.01" placeholder="9,9">
+        <span class="input-help">Em branco → 0%</span>
+      </div>
+      <div class="input-field">
+        <label>Prêmio Anual (calculado)</label>
+        <input type="text" id="in-premio" class="calc" readonly placeholder="—">
+      </div>
+    </div>
+    <div class="input-row">
+      <button class="btn" onclick="calcular()">⊳ Calcular lâmina</button>
+      <button class="btn btn-ghost" onclick="salvarComoAtivo()">⤓ Salvar como Ativo</button>
+      <span class="msg" id="msg-novo"></span>
+    </div>
+  </div>
+
+  <div id="report-area"></div>
+
+</section>
+
+<!-- ═════ ACOMPANHAR ATIVO ═════ -->
+<section id="scn-acompanhar" class="scn-panel">
+
+  <!-- Toolbar: upload + busca, sempre visível -->
+  <div class="toolbar-row">
+    <label class="upload-zone" id="upload-zone">
+      <span class="ic">⬆</span>
+      <span class="txt">
+        <span class="t1">Importar espelho (PDF)</span>
+        <span class="t2">arraste o arquivo aqui ou clique para selecionar</span>
+      </span>
+      <input type="file" id="pdf-file" accept=".pdf">
+    </label>
+    <div class="search-box">
+      <input type="text" id="ativo-search" placeholder="Buscar por apólice, nome ou CPF..." autocomplete="off">
+    </div>
+  </div>
+
+  <!-- Preview do PDF importado (aparece após upload) -->
+  <div id="import-preview-wrap" style="display:none;"></div>
+
+  <!-- Empty state (some quando há ativos) -->
+  <div id="ativo-empty" class="empty-state">
+    <div class="icon">⊜</div>
+    <h3>Nenhum ativo salvo ainda</h3>
+    <p>Importe um espelho de apólice em PDF acima ou volte para "Novo Ativo" para criar um cenário do zero. O sistema extrai automaticamente os dados do espelho e calcula o IPCA implícito da apólice.</p>
+  </div>
+
+  <!-- Detalhe do ativo aberto -->
+  <div id="ativo-detail-wrap" style="display:none;">
+    <div class="input-row" style="margin-bottom:18px;">
+      <button class="btn btn-ghost" onclick="voltarParaLista()">← voltar à lista</button>
+    </div>
+    <div class="input-card">
+      <div class="input-title" id="atv-title">Acompanhamento</div>
+      <div id="atv-meta" class="summary-grid"></div>
+      <div class="input-row">
+        <button class="btn" onclick="salvarAlteracoesAtivo()">⤓ Salvar alterações</button>
+        <button class="btn btn-ghost" onclick="excluirAtivo()" style="color:#E24B4A;">✕ Excluir ativo</button>
+        <span class="msg" id="msg-atv"></span>
+      </div>
+    </div>
+    <div id="atv-report"></div>
+  </div>
+
+  <!-- Lista (some no detail) -->
+  <div id="ativo-list-wrap" style="display:none;">
+    <div class="section-title" id="ativo-list-title">Ativos salvos</div>
+    <div id="ativo-list" class="ativo-list" style="display:grid;gap:10px;"></div>
+  </div>
+
+</section>
+
+<!-- Modal de confirmação genérico -->
+<div class="modal-overlay" id="modal">
+  <div class="modal-box">
+    <h3 id="modal-title">—</h3>
+    <p id="modal-msg">—</p>
+    <div class="actions" id="modal-actions"></div>
+  </div>
+</div>
+
+<script>
+
+// ═════════════════════════ EMBEDDED DATA ═════════════════════════
+const DB1 = {"STANDARD": {"WL05": {"M": {"14": 50.2, "15": 51.43, "16": 52.66, "17": 53.88, "18": 55.16, "19": 56.43, "20": 57.77, "21": 59.15, "22": 60.59, "23": 62.09, "24": 62.75, "25": 65, "26": 66.64, "27": 68.38, "28": 70.17, "29": 72.04, "30": 73.97, "31": 75.99, "32": 78.08, "33": 80.24, "34": 82.49, "35": 83.48, "36": 84.12, "37": 86.08, "38": 88.55, "39": 91.08, "40": 93.72, "41": 96.41, "42": 99.21, "43": 102.08, "44": 105.07, "45": 108.17, "46": 111.38, "47": 114.72, "48": 118.24, "49": 121.92, "50": 125.77, "51": 129.8, "52": 134.03, "53": 138.45, "54": 143.08, "55": 147.94, "56": 153.08, "57": 158.51, "58": 164.28, "59": 170.45, "60": 177.06, "61": 191.38, "62": 199.57, "63": 208.24, "64": 217.51, "65": 217.19, "66": 222.16, "67": 227.23, "68": 232.46, "69": 237.9, "70": 243.6}, "F": {"14": 44.34, "15": 45.5, "16": 46.68, "17": 47.88, "18": 49.15, "19": 50.43, "20": 51.77, "21": 53.13, "22": 54.56, "23": 55.04, "24": 55.53, "25": 58.22, "26": 59.78, "27": 61.38, "28": 63.04, "29": 64.74, "30": 66.49, "31": 68.3, "32": 70.18, "33": 72.12, "34": 72.95, "35": 73.83, "36": 74.73, "37": 75.68, "38": 77.82, "39": 80, "40": 82.23, "41": 84.53, "42": 86.87, "43": 89.27, "44": 91.75, "45": 94.3, "46": 96.92, "47": 99.65, "48": 102.44, "49": 105.34, "50": 108.33, "51": 111.39, "52": 114.54, "53": 117.76, "54": 121.1, "55": 124.56, "56": 133.8, "57": 138.24, "58": 143.03, "59": 148.21, "60": 153.71, "61": 159.46, "62": 165.47, "63": 171.76, "64": 172.48, "65": 173.21, "66": 177.29, "67": 181.44, "68": 185.7, "69": 190.13, "70": 194.79}}, "WL10": {"M": {"14": 24.8683, "15": 25.5069, "16": 26.1454, "17": 26.7845, "18": 27.4286, "19": 28.0811, "20": 28.7467, "21": 29.4307, "22": 30.136, "23": 30.8658, "24": 31.6236, "25": 32.7585, "26": 33.5862, "27": 34.4452, "28": 35.3348, "29": 36.2567, "30": 37.2091, "31": 38.1925, "32": 39.2067, "33": 40.2513, "34": 41.3271, "35": 41.762, "36": 42.0389, "37": 42.9438, "38": 44.0943, "39": 45.274, "40": 46.4822, "41": 47.7182, "42": 48.9826, "43": 50.2767, "44": 51.6008, "45": 52.957, "46": 54.3479, "47": 55.7756, "48": 57.2438, "49": 58.7559, "50": 60.3133, "51": 61.9182, "52": 63.5687, "53": 65.2663, "54": 67.0097, "55": 68.8013, "56": 70.6459, "57": 72.5513, "58": 74.5269, "59": 76.5827, "60": 78.7273, "61": 80.9668, "62": 83.3048, "63": 85.7458, "64": 88.2963, "65": 90.9674, "66": 93.7797, "67": 96.76, "68": 99.9423, "69": 103.3596, "70": 107.0367}, "F": {"14": 21.6814, "15": 22.2533, "16": 22.8375, "17": 23.4345, "18": 24.0457, "19": 24.6718, "20": 25.3143, "21": 25.9739, "22": 26.6525, "23": 27.3506, "24": 28.0692, "25": 29.4394, "26": 30.2166, "27": 31.0159, "28": 31.8373, "29": 32.6817, "30": 33.5505, "31": 34.4437, "32": 35.3629, "33": 36.3097, "34": 36.68, "35": 37.0662, "36": 37.4669, "37": 37.9186, "38": 38.9343, "39": 39.9718, "40": 41.0304, "41": 42.1094, "42": 43.2093, "43": 44.3306, "44": 45.4767, "45": 46.6477, "46": 47.8462, "47": 49.0749, "48": 50.3332, "49": 51.6217, "50": 52.9408, "51": 54.2899, "52": 55.669, "53": 57.0762, "54": 58.5116, "55": 59.9799, "56": 61.4872, "57": 63.0429, "58": 64.6593, "59": 66.3472, "60": 68.1127, "61": 69.9576, "62": 71.8803, "63": 73.8727, "64": 75.9315, "65": 78.0613, "66": 80.2797, "67": 82.6129, "68": 85.0999, "69": 87.7821, "70": 90.6909}}, "WV10": {"M": {"14": 23.629, "15": 24.2558, "16": 24.8626, "17": 25.475, "18": 26.0349, "19": 26.658, "20": 27.2887, "21": 27.959, "22": 28.61, "23": 29.3061, "24": 30.0508, "25": 31.0884, "26": 31.881, "27": 32.697, "28": 33.5369, "29": 34.4777, "30": 35.3306, "31": 36.2882, "32": 37.2745, "33": 38.247, "34": 39.2884, "35": 39.6934, "36": 39.9384, "37": 40.7577, "38": 41.8602, "39": 43.03, "40": 44.1771, "41": 45.3449, "42": 46.5336, "43": 47.7413, "44": 49.0175, "45": 50.3101, "46": 51.6215, "47": 52.9517, "48": 54.3655, "49": 55.8062, "50": 57.2766, "51": 58.7792, "52": 60.3164, "53": 61.965, "54": 63.6589, "55": 65.3969, "56": 67.1128, "57": 68.88, "58": 70.7824, "59": 72.7542, "60": 74.7146, "61": 76.8361, "62": 79.1311, "63": 81.425, "64": 83.903, "65": 86.3899, "66": 89.0899, "67": 91.916, "68": 94.8798, "69": 98.239, "70": 101.6617}, "F": {"14": 20.5855, "15": 21.1413, "16": 21.683, "17": 22.2569, "18": 22.8418, "19": 23.4392, "20": 24.0507, "21": 24.6773, "22": 25.3205, "23": 25.9812, "24": 26.659, "25": 27.9492, "26": 28.711, "27": 29.4623, "28": 30.2323, "29": 31.0526, "30": 31.8579, "31": 32.7161, "32": 33.5936, "33": 34.4898, "34": 34.8685, "35": 35.2155, "36": 35.606, "37": 36.003, "38": 36.9727, "39": 37.9606, "40": 38.9689, "41": 39.9951, "42": 41.0412, "43": 42.1038, "44": 43.1864, "45": 44.2849, "46": 45.4508, "47": 46.5878, "48": 47.7991, "49": 49.0346, "50": 50.2431, "51": 51.5323, "52": 52.851, "53": 54.2062, "54": 55.5983, "55": 56.9624, "56": 58.4279, "57": 59.8673, "58": 61.4117, "59": 63.0107, "60": 64.6667, "61": 66.4549, "62": 68.2325, "63": 70.1564, "64": 72.1426, "65": 74.1941, "66": 76.2314, "67": 78.4311, "68": 80.8097, "69": 83.2986, "70": 86.0985}}}};
+const DB2 = {"STANDARD": {"WL05": {"M": {"32": [0.0, 0.0, 63.09, 159.48, 361.57, 370.85, 380.31, 389.95, 399.76, 409.74, 419.88, 430.18, 440.64, 451.26, 462.04, 472.99, 484.1, 495.36, 506.72, 518.3, 529.92, 541.58, 553.38, 565.23, 577.05, 589.11, 601.1, 613.22, 625.28, 637.36, 649.43, 661.43, 673.44, 685.17, 696.87, 708.56, 720.16, 731.62, 742.93, 754.05, 764.89, 775.41, 785.57, 795.38, 804.86, 814.06, 823.03, 831.78, 840.29, 848.52, 856.4, 863.87, 870.92, 877.59, 883.93, 890.04, 895.94, 901.84, 907.82, 914.11], "37": [0.0, 0.0, 71.5, 180.72, 409.74, 419.88, 430.18, 440.64, 451.26, 462.04, 472.99, 484.1, 495.36, 506.77, 518.3, 529.93, 541.65, 553.43, 565.2, 577.1, 589.1, 601.1, 613.2, 625.3, 637.4, 649.4, 661.4, 673.4, 685.2, 696.9, 708.6, 720.1, 731.6, 742.9, 754.0, 764.8, 775.41, 785.57, 795.38, 804.86, 814.06, 823.03, 831.78, 840.29, 848.52, 856.4, 863.87, 870.92, 877.59, 883.93, 890.02, 895.96, 901.88, 907.89, 914.1, 920.9, 928.3, 936.5, 945.4, 954.6], "40": [0.0, 0.0, 76.86, 194.3, 440.64, 451.26, 462.04, 472.99, 484.1, 495.36, 506.77, 518.3, 529.93, 541.65, 553.43, 565.26, 577.16, 589.12, 601.1, 613.2, 625.3, 637.4, 649.4, 661.4, 673.4, 685.2, 696.9, 708.6, 720.1, 731.6, 742.9, 754.0, 764.8, 775.4, 785.5, 795.3, 804.86, 814.06, 823.03, 831.78, 840.29, 848.52, 856.4, 863.87, 870.92, 877.59, 883.93, 890.02, 895.96, 901.88, 907.89, 914.18, 920.93, 928.34, 936.5, 945.4, 954.6, 963.6, 970.8, 1000.0], "43": [0.0, 0.0, 82.43, 208.47, 472.99, 484.1, 495.36, 506.77, 518.3, 529.93, 541.65, 553.43, 565.26, 577.16, 589.12, 601.14, 613.2, 625.31, 637.48, 649.48, 661.48, 673.48, 685.28, 696.98, 708.68, 720.18, 731.68, 742.98, 754.08, 764.88, 775.48, 785.58, 795.38, 804.88, 814.08, 823.08, 831.78, 840.29, 848.52, 856.4, 863.87, 870.92, 877.59, 883.93, 890.02, 895.96, 901.88, 907.89, 914.18, 920.93, 928.34, 936.52, 945.4, 954.68, 963.68, 970.88, 1000.0, 0.0, 0.0, 0.0]}, "F": {"28": [0.0, 0.0, 50.39, 127.35, 288.7, 296.27, 304.04, 311.99, 320.12, 328.4, 336.84, 345.43, 354.16, 363.03, 372.05, 381.23, 390.57, 400.08, 409.72, 419.62, 429.62, 439.82, 450.22, 460.72, 471.42, 482.32, 493.32, 504.44, 515.82, 527.42, 539.24, 551.2, 563.52, 575.89, 588.52, 601.1, 613.82, 626.53, 639.3, 652.17, 665.17, 678.3, 691.5, 704.71, 717.82, 730.74, 743.41, 755.81, 767.94, 779.81, 791.46, 802.87, 814.0, 824.78, 835.15, 845.05, 854.45, 863.35, 871.84, 879.92]}}, "WL10": {"M": {"14": [0.0, 0.0, 10.56, 26.63, 54.22, 80.64, 112.83, 151.05, 195.61, 259.8, 266.27, 272.99, 279.94, 287.12, 294.53, 302.16, 310.02, 318.1, 326.38, 334.87, 343.57, 352.48, 361.57, 370.85, 380.31, 389.95, 399.76, 409.74, 419.88, 430.18, 440.64, 451.26, 462.04, 472.99, 484.1, 495.36, 506.77, 518.3, 529.93, 541.65, 553.43, 565.26, 577.16, 589.12, 601.14, 613.2, 625.31, 637.41, 649.48, 661.48, 673.4, 685.22, 696.95, 708.6, 720.16, 731.62, 742.93, 754.05, 764.89, 775.41], "15": [0.0, 0.0, 10.78, 27.2, 55.41, 82.48, 115.47, 154.68, 200.4, 266.27, 272.99, 279.94, 287.12, 294.53, 302.16, 310.02, 318.1, 326.38, 334.87, 343.57, 352.48, 361.57, 370.85, 380.31, 389.95, 399.76, 409.74, 419.88, 430.18, 440.64, 451.26, 462.04, 472.99, 484.1, 495.36, 506.77, 518.3, 529.93, 541.65, 553.43, 565.26, 577.16, 589.12, 601.14, 613.2, 625.31, 637.41, 649.48, 661.48, 673.4, 685.22, 696.95, 708.6, 720.16, 731.62, 742.93, 754.05, 764.89, 775.41, 785.57], "16": [0.0, 0.0, 11.01, 27.79, 56.68, 84.42, 118.25, 158.245, 205.39, 272.99, 279.94, 287.12, 294.53, 302.16, 310.02, 318.1, 326.38, 334.87, 343.57, 352.48, 361.57, 370.85, 380.31, 389.95, 399.76, 409.74, 419.88, 430.18, 440.64, 451.26, 462.04, 472.99, 484.1, 495.36, 506.77, 518.3, 529.93, 541.65, 553.43, 565.26, 577.16, 589.12, 601.14, 613.2, 625.31, 637.41, 649.48, 661.48, 673.4, 685.22, 696.95, 708.6, 720.16, 731.62, 742.93, 754.05, 764.89, 775.41, 785.57, 795.38], "17": [0.0, 0.0, 11.25, 28.44, 58.02, 86.46, 121.17, 162.44, 210.59, 279.94, 287.12, 294.53, 302.16, 310.02, 318.1, 326.38, 334.87, 343.57, 352.48, 361.57, 370.85, 380.31, 389.95, 399.76, 409.74, 419.88, 430.18, 440.64, 451.26, 462.04, 472.99, 484.1, 495.36, 506.77, 518.3, 529.93, 541.65, 553.43, 565.26, 577.16, 589.12, 601.14, 613.2, 625.31, 637.41, 649.48, 661.48, 673.4, 685.22, 696.95, 708.6, 720.16, 731.62, 742.93, 754.05, 764.89, 775.41, 785.57, 795.38, 804.86], "18": [0.0, 0.0, 10.17, 29.12, 59.44, 88.62, 124.23, 166.58, 215.98, 287.12, 294.53, 302.16, 310.02, 318.1, 326.38, 334.87, 343.57, 352.48, 361.57, 370.85, 380.31, 389.95, 399.76, 409.74, 419.88, 430.18, 440.64, 451.26, 462.04, 472.99, 484.1, 495.36, 506.77, 518.3, 529.93, 541.65, 553.43, 565.26, 577.16, 589.12, 601.14, 613.2, 625.31, 637.41, 649.48, 661.48, 673.4, 685.22, 696.95, 708.6, 720.16, 731.62, 742.93, 754.05, 764.89, 775.41, 785.57, 795.38, 804.86, 814.06], "19": [0.0, 0.0, 11.8, 29.85, 60.95, 90.89, 127.43, 170.88, 221.56, 294.53, 302.16, 310.02, 318.1, 326.38, 334.87, 343.57, 352.48, 361.57, 370.85, 380.31, 389.95, 399.76, 409.74, 419.88, 430.18, 440.64, 451.26, 462.04, 472.99, 484.1, 495.36, 506.77, 518.3, 529.93, 541.65, 553.43, 565.26, 577.16, 589.12, 601.14, 613.2, 625.31, 637.41, 649.48, 661.48, 673.4, 685.22, 696.95, 708.6, 720.16, 731.62, 742.93, 754.05, 764.89, 775.41, 785.57, 795.38, 804.86, 814.06, 823.03], "20": [0.0, 0.0, 12.1, 30.61, 62.53, 93.26, 130.76, 175.34, 227.33, 302.16, 310.02, 318.1, 326.38, 334.87, 343.57, 352.48, 361.57, 370.85, 380.31, 389.95, 399.76, 409.74, 419.88, 430.18, 440.64, 451.26, 462.04, 472.99, 484.1, 495.36, 506.77, 518.3, 529.93, 541.65, 553.43, 565.26, 577.16, 589.12, 601.14, 613.2, 625.31, 637.41, 649.48, 661.48, 673.4, 685.22, 696.95, 708.6, 720.16, 731.62, 742.93, 754.05, 764.89, 775.41, 785.57, 795.38, 804.86, 814.06, 823.03, 831.78], "21": [0.0, 0.0, 12.41, 31.42, 64.19, 95.73, 134.21, 179.95, 233.28, 310.02, 318.1, 326.38, 334.87, 343.57, 352.48, 361.57, 370.85, 380.31, 389.95, 399.76, 409.74, 419.88, 430.18, 440.64, 451.26, 462.04, 472.99, 484.1, 495.36, 506.77, 518.3, 529.93, 541.65, 553.43, 565.26, 577.16, 589.12, 601.14, 613.2, 625.31, 637.41, 649.48, 661.48, 673.4, 685.22, 696.95, 708.6, 720.16, 731.62, 742.93, 754.05, 764.89, 775.41, 785.57, 795.38, 804.86, 814.06, 823.03, 831.78, 840.29], "22": [0.0, 0.0, 12.75, 32.27, 65.91, 98.29, 137.78, 184.7, 239.39, 318.1, 326.38, 334.87, 343.57, 352.48, 361.57, 370.85, 380.31, 389.95, 399.76, 409.74, 419.88, 430.18, 440.64, 451.26, 462.04, 472.99, 484.1, 495.36, 506.77, 518.3, 529.93, 541.65, 553.43, 565.26, 577.16, 589.12, 601.14, 613.2, 625.31, 637.41, 649.48, 661.48, 673.4, 685.22, 696.95, 708.6, 720.16, 731.62, 742.93, 754.05, 764.89, 775.41, 785.57, 795.38, 804.86, 814.06, 823.03, 831.78, 840.29, 848.52], "23": [0.0, 0.0, 13.1, 33.14, 67.69, 100.92, 141.44, 189.58, 245.67, 326.38, 334.87, 343.57, 352.48, 361.57, 370.85, 380.31, 389.95, 399.76, 409.74, 419.88, 430.18, 440.64, 451.26, 462.04, 472.99, 484.1, 495.36, 506.77, 518.3, 529.93, 541.65, 553.43, 565.26, 577.16, 589.12, 601.14, 613.2, 625.31, 637.41, 649.48, 661.48, 673.4, 685.22, 696.95, 708.6, 720.16, 731.62, 742.93, 754.05, 764.89, 775.41, 785.57, 795.38, 804.86, 814.06, 823.03, 831.78, 840.29, 848.52, 856.4], "24": [0.0, 0.0, 13.46, 34.05, 69.52, 103.63, 145.2, 194.58, 252.1, 334.87, 343.57, 352.48, 361.57, 370.85, 380.31, 389.95, 399.76, 409.74, 419.88, 430.18, 440.64, 451.26, 462.04, 472.99, 484.1, 495.36, 506.77, 518.3, 529.93, 541.65, 553.43, 565.26, 577.16, 589.12, 601.14, 613.2, 625.31, 637.41, 649.48, 661.48, 673.4, 685.22, 696.95, 708.6, 720.16, 731.62, 742.93, 754.05, 764.89, 775.41, 785.57, 795.38, 804.86, 814.06, 823.03, 831.78, 840.29, 848.52, 856.4, 863.87], "25": [0.0, 0.0, 13.83, 34.97, 71.39, 106.4, 149.05, 199.7, 258.69, 343.57, 352.48, 361.57, 370.85, 380.31, 389.95, 399.76, 409.74, 419.88, 430.18, 440.64, 451.26, 462.04, 472.99, 484.1, 495.36, 506.77, 518.3, 529.93, 541.65, 553.43, 565.26, 577.16, 589.12, 601.14, 613.2, 625.31, 637.41, 649.48, 661.48, 673.4, 685.22, 696.95, 708.6, 720.16, 731.62, 742.93, 754.05, 764.89, 775.41, 785.57, 795.38, 804.86, 814.06, 823.03, 831.78, 840.29, 848.52, 856.4, 863.87, 870.92], "26": [0.0, 0.0, 14.2, 35.92, 73.31, 109.22, 152.98, 204.93, 265.43, 352.48, 361.57, 370.85, 380.31, 389.95, 399.76, 409.74, 419.88, 430.18, 440.64, 451.26, 462.04, 472.99, 484.1, 495.36, 506.77, 518.3, 529.93, 541.65, 553.43, 565.26, 577.16, 589.12, 601.14, 613.2, 625.31, 637.41, 649.48, 661.48, 673.4, 685.22, 696.95, 708.6, 720.16, 731.62, 742.93, 754.05, 764.89, 775.41, 785.57, 795.38, 804.86, 814.06, 823.03, 831.78, 840.29, 848.52, 856.4, 863.87, 870.92, 877.59], "27": [0.0, 0.0, 14.59, 36.88, 75.26, 112.11, 157.0, 210.28, 272.32, 361.57, 370.85, 380.31, 389.95, 399.76, 409.74, 419.88, 430.18, 440.64, 451.26, 462.04, 472.99, 484.1, 495.36, 506.77, 518.3, 529.93, 541.65, 553.43, 565.26, 577.16, 589.12, 601.14, 613.2, 625.31, 637.41, 649.48, 661.48, 673.4, 685.22, 696.95, 708.6, 720.16, 731.62, 742.93, 754.05, 764.89, 775.41, 785.57, 795.38, 804.86, 814.06, 823.03, 831.78, 840.29, 848.52, 856.4, 863.87, 870.92, 877.59, 883.93], "28": [0.0, 0.0, 14.98, 37.86, 77.24, 115.05, 161.09, 215.73, 279.34, 370.85, 380.31, 389.95, 399.76, 409.74, 419.88, 430.18, 440.64, 451.26, 462.04, 472.99, 484.1, 495.36, 506.77, 518.3, 529.93, 541.65, 553.43, 565.26, 577.16, 589.12, 601.14, 613.2, 625.31, 637.41, 649.48, 661.48, 673.4, 685.22, 696.95, 708.6, 720.16, 731.62, 742.93, 754.05, 764.89, 775.41, 785.57, 795.38, 804.86, 814.06, 823.03, 831.78, 840.29, 848.52, 856.4, 863.87, 870.92, 877.59, 883.93, 890.02], "29": [0.0, 0.0, 15.38, 38.86, 79.27, 118.05, 165.27, 221.28, 286.5, 380.31, 389.95, 399.76, 409.74, 419.88, 430.18, 440.64, 451.26, 462.04, 472.99, 484.1, 495.36, 506.77, 518.3, 529.93, 541.65, 553.43, 565.26, 577.16, 589.12, 601.14, 613.2, 625.31, 637.41, 649.48, 661.48, 673.4, 685.22, 696.95, 708.6, 720.16, 731.62, 742.93, 754.05, 764.89, 775.41, 785.57, 795.38, 804.86, 814.06, 823.03, 831.78, 840.29, 848.52, 856.4, 863.87, 870.92, 877.59, 883.93, 890.02, 895.96], "30": [0.0, 0.0, 15.78, 39.88, 81.33, 121.1, 169.51, 226.9, 293.79, 389.95, 399.76, 409.74, 419.88, 430.18, 440.64, 451.26, 462.04, 472.99, 484.1, 495.36, 506.77, 518.3, 529.93, 541.65, 553.43, 565.26, 577.16, 589.12, 601.14, 613.2, 625.31, 637.41, 649.48, 661.48, 673.4, 685.22, 696.95, 708.6, 720.16, 731.62, 742.93, 754.05, 764.89, 775.41, 785.57, 795.38, 804.86, 814.06, 823.03, 831.78, 840.29, 848.52, 856.4, 863.87, 870.92, 877.59, 883.93, 890.02, 895.96, 901.88], "31": [0.0, 0.0, 16.19, 40.91, 83.42, 124.2, 173.82, 232.7, 301.21, 399.76, 409.74, 419.88, 430.18, 440.64, 451.26, 462.04, 472.99, 484.1, 495.36, 506.77, 518.3, 529.93, 541.65, 553.43, 565.26, 577.16, 589.12, 601.14, 613.2, 625.31, 637.41, 649.48, 661.48, 673.4, 685.22, 696.95, 708.6, 720.16, 731.62, 742.93, 754.05, 764.89, 775.41, 785.57, 795.38, 804.86, 814.06, 823.03, 831.78, 840.29, 848.52, 856.4, 863.87, 870.92, 877.59, 883.93, 890.02, 895.96, 901.88, 907.89], "32": [0.0, 0.0, 16.61, 41.96, 85.55, 127.34, 178.21, 238.54, 308.74, 409.74, 419.88, 430.18, 440.64, 451.26, 462.04, 472.99, 484.1, 495.36, 506.77, 518.3, 529.93, 541.65, 553.43, 565.26, 577.16, 589.12, 601.14, 613.2, 625.31, 637.41, 649.48, 661.48, 673.4, 685.22, 696.95, 708.6, 720.16, 731.62, 742.93, 754.05, 764.89, 775.41, 785.57, 795.38, 804.86, 814.06, 823.03, 831.78, 840.29, 848.52, 856.4, 863.87, 870.92, 877.59, 883.93, 890.02, 895.96, 901.88, 907.89, 914.18], "33": [0.0, 0.0, 17.03, 43.02, 87.7, 130.53, 182.65, 244.46, 316.39, 419.88, 430.18, 440.64, 451.26, 462.04, 472.99, 484.1, 495.36, 506.77, 518.3, 529.93, 541.65, 553.43, 565.26, 577.16, 589.12, 601.14, 613.2, 625.31, 637.41, 649.48, 661.48, 673.4, 685.22, 696.95, 708.6, 720.16, 731.62, 742.93, 754.05, 764.89, 775.41, 785.57, 795.38, 804.86, 814.06, 823.03, 831.78, 840.29, 848.52, 856.4, 863.87, 870.92, 877.59, 883.93, 890.02, 895.96, 901.88, 907.89, 914.18, 920.93], "34": [0.0, 0.0, 17.46, 44.1, 89.88, 133.76, 187.16, 250.47, 324.16, 430.18, 440.64, 451.26, 462.04, 472.99, 484.1, 495.36, 506.77, 518.3, 529.93, 541.65, 553.43, 565.26, 577.16, 589.12, 601.14, 613.2, 625.31, 637.41, 649.48, 661.48, 673.4, 685.22, 696.95, 708.6, 720.16, 731.62, 742.93, 754.05, 764.89, 775.41, 785.57, 795.38, 804.86, 814.06, 823.03, 831.78, 840.29, 848.52, 856.4, 863.87, 870.92, 877.59, 883.93, 890.02, 895.96, 901.88, 907.89, 914.18, 920.93, 928.34], "35": [0.0, 0.0, 17.89, 45.18, 92.09, 137.03, 191.71, 256.56, 332.03, 430.18, 451.26, 462.04, 472.99, 484.1, 495.36, 506.77, 518.3, 529.93, 541.65, 553.43, 565.26, 577.16, 589.12, 601.14, 613.2, 625.31, 637.41, 649.48, 661.48, 673.4, 685.22, 696.95, 708.6, 720.16, 731.62, 742.93, 754.05, 764.89, 775.41, 785.57, 795.38, 804.86, 814.06, 823.03, 831.78, 840.29, 848.52, 856.4, 863.87, 870.92, 877.59, 883.93, 890.02, 895.96, 901.88, 907.89, 914.18, 920.93, 928.34, 936.52], "36": [0.0, 0.0, 18.33, 46.28, 94.31, 140.33, 196.33, 262.73, 340.02, 451.26, 462.04, 472.99, 484.1, 495.36, 506.77, 518.3, 529.93, 541.65, 553.43, 565.26, 577.16, 589.12, 601.14, 613.2, 625.31, 637.41, 649.48, 661.48, 673.4, 685.22, 696.95, 708.6, 720.16, 731.62, 742.93, 754.05, 764.89, 775.41, 785.57, 795.38, 804.86, 814.06, 823.03, 831.78, 840.29, 848.52, 856.4, 863.87, 870.92, 877.59, 883.93, 890.02, 895.96, 901.88, 907.89, 914.18, 920.93, 928.34, 936.52, 945.4], "37": [0.0, 0.0, 18.77, 47.39, 96.56, 143.67, 200.99, 268.98, 348.13, 462.04, 472.99, 484.1, 495.36, 506.77, 518.3, 529.93, 541.65, 553.43, 565.26, 577.16, 589.12, 601.14, 613.2, 625.31, 637.41, 649.48, 661.48, 673.4, 685.22, 696.95, 708.6, 720.16, 731.62, 742.93, 754.05, 764.89, 775.41, 785.57, 795.38, 804.86, 814.06, 823.03, 831.78, 840.29, 848.52, 856.4, 863.87, 870.92, 877.59, 883.93, 890.02, 895.96, 901.88, 907.89, 914.18, 920.93, 928.34, 936.52, 945.4, 954.68], "38": [0.0, 0.0, 19.22, 48.5, 98.83, 147.05, 205.72, 275.32, 356.34, 472.99, 484.1, 495.36, 506.77, 518.3, 529.93, 541.65, 553.43, 565.26, 577.16, 589.12, 601.14, 613.2, 625.31, 637.41, 649.48, 661.48, 673.4, 685.22, 696.95, 708.6, 720.16, 731.62, 742.93, 754.05, 764.89, 775.41, 785.57, 795.38, 804.86, 814.06, 823.03, 831.78, 840.29, 848.52, 856.4, 863.87, 870.92, 877.59, 883.93, 890.02, 895.96, 901.88, 907.89, 914.18, 920.93, 928.34, 936.52, 945.4, 954.68, 963.67], "39": [0.0, 0.0, 19.66, 49.63, 101.12, 150.45, 210.5, 281.73, 364.68, 484.1, 495.36, 506.77, 518.3, 529.93, 541.65, 553.43, 565.26, 577.16, 589.12, 601.14, 613.2, 625.31, 637.41, 649.48, 661.48, 673.4, 685.22, 696.95, 708.6, 720.16, 731.62, 742.93, 754.05, 764.89, 775.41, 785.57, 795.38, 804.86, 814.06, 823.03, 831.78, 840.29, 848.52, 856.4, 863.87, 870.92, 877.59, 883.93, 890.02, 895.96, 901.88, 907.89, 914.18, 920.93, 928.34, 936.52, 945.4, 954.68, 963.67, 970.87], "40": [0.0, 0.0, 20.11, 50.76, 103.43, 153.9, 215.33, 288.22, 373.12, 495.36, 506.77, 518.3, 529.93, 541.65, 553.43, 565.26, 577.16, 589.12, 601.14, 613.2, 625.31, 637.41, 649.48, 661.48, 673.4, 685.22, 696.95, 708.6, 720.16, 731.62, 742.93, 754.05, 764.89, 775.41, 785.57, 795.38, 804.86, 814.06, 823.03, 831.78, 840.29, 848.52, 856.4, 863.87, 870.92, 877.59, 883.93, 890.02, 895.96, 901.88, 907.89, 914.18, 920.93, 928.34, 936.52, 945.4, 954.68, 963.67, 970.87, 1000.0], "41": [0.0, 0.0, 20.56, 51.9, 105.77, 157.39, 220.22, 294.8, 381.68, 506.77, 518.3, 529.93, 541.65, 553.43, 565.26, 577.16, 589.12, 601.14, 613.2, 625.31, 637.41, 649.48, 661.48, 673.4, 685.22, 696.95, 708.6, 720.16, 731.62, 742.93, 754.05, 764.89, 775.41, 785.57, 795.38, 804.86, 814.06, 823.03, 831.78, 840.29, 848.52, 856.4, 863.87, 870.92, 877.59, 883.93, 890.02, 895.96, 901.88, 907.89, 914.18, 920.93, 928.34, 936.52, 945.4, 954.68, 963.67, 970.87, 1000.0, 0.0], "42": [0.0, 0.0, 21.02, 53.06, 108.13, 160.91, 225.18, 301.46, 390.33, 518.3, 529.93, 541.65, 553.43, 565.26, 577.16, 589.12, 601.14, 613.2, 625.31, 637.41, 649.48, 661.48, 673.4, 685.22, 696.95, 708.6, 720.16, 731.62, 742.93, 754.05, 764.89, 775.41, 785.57, 795.38, 804.86, 814.06, 823.03, 831.78, 840.29, 848.52, 856.4, 863.87, 870.92, 877.59, 883.93, 890.02, 895.96, 901.88, 907.89, 914.18, 920.93, 928.34, 936.52, 945.4, 954.68, 963.67, 970.87, 1000.0, 0.0, 0.0], "43": [0.0, 0.0, 21.48, 54.23, 110.51, 164.48, 230.19, 308.19, 399.06, 529.93, 541.65, 553.43, 565.26, 577.16, 589.12, 601.14, 613.2, 625.31, 637.41, 649.48, 661.48, 673.4, 685.22, 696.95, 708.6, 720.16, 731.62, 742.93, 754.05, 764.89, 775.41, 785.57, 795.38, 804.86, 814.06, 823.03, 831.78, 840.29, 848.52, 856.4, 863.87, 870.92, 877.59, 883.93, 890.02, 895.96, 901.88, 907.89, 914.18, 920.93, 928.34, 936.52, 945.4, 954.68, 963.67, 970.87, 1000.0, 0.0, 0.0, 0.0], "44": [0.0, 0.0, 21.95, 55.41, 112.93, 168.08, 235.25, 314.97, 407.85, 541.65, 553.43, 565.26, 577.16, 589.12, 601.14, 613.2, 625.31, 637.41, 649.48, 661.48, 673.4, 685.22, 696.95, 708.6, 720.16, 731.62, 742.93, 754.05, 764.89, 775.41, 785.57, 795.38, 804.86, 814.06, 823.03, 831.78, 840.29, 848.52, 856.4, 863.87, 870.92, 877.59, 883.93, 890.02, 895.96, 901.88, 907.89, 914.18, 920.93, 928.34, 936.52, 945.4, 954.68, 963.67, 970.87, 1000.0, 0.0, 0.0, 0.0, 0.0], "45": [0.0, 0.0, 22.42, 56.6, 115.37, 171.72, 240.33, 321.78, 416.69, 553.43, 565.26, 577.16, 589.12, 601.14, 613.2, 625.31, 637.41, 649.48, 661.48, 673.4, 685.22, 696.95, 708.6, 720.16, 731.62, 742.93, 754.05, 764.89, 775.41, 785.57, 795.38, 804.86, 814.06, 823.03, 831.78, 840.29, 848.52, 856.4, 863.87, 870.92, 877.59, 883.93, 890.02, 895.96, 901.88, 907.89, 914.18, 920.93, 928.34, 936.52, 945.4, 954.68, 963.67, 970.87, 1000.0, 0.0, 0.0, 0.0, 0.0, 0.0], "46": [0.0, 0.0, 22.9, 57.81, 117.83, 175.37, 245.44, 328.61, 425.56, 565.26, 577.16, 589.12, 601.14, 613.2, 625.31, 637.41, 649.48, 661.48, 673.4, 685.22, 696.95, 708.6, 720.16, 731.62, 742.93, 754.05, 764.89, 775.41, 785.57, 795.38, 804.86, 814.06, 823.03, 831.78, 840.29, 848.52, 856.4, 863.87, 870.92, 877.59, 883.93, 890.02, 895.96, 901.88, 907.89, 914.18, 920.93, 928.34, 936.52, 945.4, 954.68, 963.67, 970.87, 1000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "47": [0.0, 0.0, 23.38, 59.03, 120.3, 179.03, 250.54, 335.45, 434.44, 577.16, 589.12, 601.14, 613.2, 625.31, 637.41, 649.48, 661.48, 673.4, 685.22, 696.95, 708.6, 720.16, 731.62, 742.93, 754.05, 764.89, 775.41, 785.57, 795.38, 804.86, 814.06, 823.03, 831.78, 840.29, 848.52, 856.4, 863.87, 870.92, 877.59, 883.93, 890.02, 895.96, 901.88, 907.89, 914.18, 920.93, 928.34, 936.52, 945.4, 954.68, 963.67, 970.87, 1000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "48": [0.0, 0.0, 23.87, 60.24, 122.76, 182.67, 255.63, 342.27, 443.34, 589.12, 601.14, 613.2, 625.31, 637.41, 649.48, 661.48, 673.4, 685.22, 696.95, 708.6, 720.16, 731.62, 742.93, 754.05, 764.89, 775.41, 785.57, 795.38, 804.86, 814.06, 823.03, 831.78, 840.29, 848.52, 856.4, 863.87, 870.92, 877.59, 883.93, 890.02, 895.96, 901.88, 907.89, 914.18, 920.93, 928.34, 936.52, 945.4, 954.68, 963.67, 970.87, 1000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "49": [0.0, 0.0, 24.35, 61.44, 125.19, 186.28, 260.68, 349.08, 452.26, 601.14, 613.2, 625.31, 637.41, 649.48, 661.48, 673.4, 685.22, 696.95, 708.6, 720.16, 731.62, 742.93, 754.05, 764.89, 775.41, 785.57, 795.38, 804.86, 814.06, 823.03, 831.78, 840.29, 848.52, 856.4, 863.87, 870.92, 877.59, 883.93, 890.02, 895.96, 901.88, 907.89, 914.18, 920.93, 928.34, 936.52, 945.4, 954.68, 963.67, 970.87, 1000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "50": [0.0, 0.0, 24.82, 62.63, 127.58, 189.84, 265.7, 355.88, 461.19, 613.2, 625.31, 637.41, 649.48, 661.48, 673.4, 685.22, 696.95, 708.6, 720.16, 731.62, 742.93, 754.05, 764.89, 775.41, 785.57, 795.38, 804.86, 814.06, 823.03, 831.78, 840.29, 848.52, 856.4, 863.87, 870.92, 877.59, 883.93, 890.02, 895.96, 901.88, 907.89, 914.18, 920.93, 928.34, 936.52, 945.4, 954.68, 963.67, 970.87, 1000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "51": [0.0, 0.0, 25.28, 63.78, 129.94, 193.37, 270.69, 362.66, 370.12, 625.31, 637.41, 649.48, 661.48, 673.4, 685.22, 696.95, 708.6, 720.16, 731.62, 742.93, 754.05, 764.89, 775.41, 785.57, 795.38, 804.86, 814.06, 823.03, 831.78, 840.29, 848.52, 856.4, 863.87, 870.92, 877.59, 883.93, 890.02, 895.96, 901.88, 907.89, 914.18, 920.93, 928.34, 936.52, 945.4, 954.68, 963.67, 970.87, 1000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "52": [0.0, 0.0, 25.73, 64.91, 132.26, 196.86, 275.65, 369.42, 479.04, 637.41, 649.48, 661.48, 673.4, 685.22, 696.95, 708.6, 720.16, 731.62, 742.93, 754.05, 764.89, 775.41, 785.57, 795.38, 804.86, 814.06, 823.03, 831.78, 840.29, 848.52, 856.4, 863.87, 870.92, 877.59, 883.93, 890.02, 895.96, 901.88, 907.89, 914.18, 920.93, 928.34, 936.52, 945.4, 954.68, 963.67, 970.87, 1000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "53": [0.0, 0.0, 26.17, 66.03, 134.56, 200.33, 280.59, 376.15, 487.93, 649.48, 661.48, 673.4, 685.22, 696.95, 708.6, 720.16, 731.62, 742.93, 754.05, 764.89, 775.41, 785.57, 795.38, 804.86, 814.06, 823.03, 831.78, 840.29, 848.52, 856.4, 863.87, 870.92, 877.59, 883.93, 890.02, 895.96, 901.88, 907.89, 914.18, 920.93, 928.34, 936.52, 945.4, 954.68, 963.67, 970.87, 1000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "54": [0.0, 0.0, 26.6, 66.23, 136.84, 203.79, 285.5, 382.83, 496.75, 661.48, 673.4, 685.22, 696.95, 708.6, 720.16, 731.62, 742.93, 754.05, 764.89, 775.41, 785.57, 795.38, 804.86, 814.06, 823.03, 831.78, 840.29, 848.52, 856.4, 863.87, 870.92, 877.59, 883.93, 890.02, 895.96, 901.88, 907.89, 914.18, 920.93, 928.34, 936.52, 945.4, 954.68, 963.67, 970.87, 1000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "55": [0.0, 0.0, 27.03, 68.23, 139.11, 207.21, 290.36, 389.43, 505.48, 673.4, 685.22, 696.95, 708.6, 720.16, 731.62, 742.93, 754.05, 764.89, 775.41, 785.57, 795.38, 804.86, 814.06, 823.03, 831.78, 840.29, 848.52, 856.4, 863.87, 870.92, 877.59, 883.93, 890.02, 895.96, 901.88, 907.89, 914.18, 920.93, 928.34, 936.52, 945.4, 954.68, 963.67, 970.87, 1000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "56": [0.0, 0.0, 27.46, 69.32, 141.37, 210.59, 295.14, 395.93, 514.08, 685.22, 696.95, 708.6, 720.16, 731.62, 742.93, 754.05, 764.89, 775.41, 785.57, 795.38, 804.86, 814.06, 823.03, 831.78, 840.29, 848.52, 856.4, 863.87, 870.92, 877.59, 883.93, 890.02, 895.96, 901.88, 907.89, 914.18, 920.93, 928.34, 936.52, 945.4, 954.68, 963.67, 970.87, 1000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "57": [0.0, 0.0, 27.89, 70.41, 140.87, 213.9, 299.8, 402.29, 522.56, 696.95, 708.6, 720.16, 731.62, 742.93, 754.05, 764.89, 775.41, 785.57, 795.38, 804.86, 814.06, 823.03, 831.78, 840.29, 848.52, 856.4, 863.87, 870.92, 877.59, 883.93, 890.02, 895.96, 901.88, 907.89, 914.18, 920.93, 928.34, 936.52, 945.4, 954.68, 963.67, 970.87, 1000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "58": [0.0, 0.0, 28.31, 71.47, 145.73, 217.09, 304.32, 408.49, 530.9, 708.6, 720.16, 731.62, 742.93, 754.05, 764.89, 775.41, 785.57, 795.38, 804.86, 814.06, 823.03, 831.78, 840.29, 848.52, 856.4, 863.87, 870.92, 877.59, 883.93, 890.02, 895.96, 901.88, 907.89, 914.18, 920.93, 928.34, 936.52, 945.4, 954.68, 963.67, 970.87, 1000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "59": [0.0, 0.0, 28.71, 72.48, 147.77, 220.14, 308.67, 414.52, 539.1, 720.16, 731.62, 742.93, 754.05, 764.89, 775.41, 785.57, 795.38, 804.86, 814.06, 823.03, 831.78, 840.29, 848.52, 856.4, 863.87, 870.92, 877.59, 883.93, 890.02, 895.96, 901.88, 907.89, 914.18, 920.93, 928.34, 936.52, 945.4, 954.68, 963.67, 970.87, 1000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "60": [0.0, 0.0, 29.09, 73.42, 149.68, 223.03, 312.85, 420.38, 547.16, 731.62, 742.93, 754.05, 764.89, 775.41, 785.57, 795.38, 804.86, 814.06, 823.03, 831.78, 840.29, 848.52, 856.4, 863.87, 870.92, 877.59, 883.93, 890.02, 895.96, 901.88, 907.89, 914.18, 920.93, 928.34, 936.52, 945.4, 954.68, 963.67, 970.87, 1000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "61": [0.0, 0.0, 29.44, 74.28, 151.45, 225.76, 316.85, 426.07, 555.05, 742.93, 754.05, 764.89, 775.41, 785.57, 795.38, 804.86, 814.06, 823.03, 831.78, 840.29, 848.52, 856.4, 863.87, 870.92, 877.59, 883.93, 890.02, 895.96, 901.88, 907.89, 914.18, 920.93, 928.34, 936.52, 945.4, 954.68, 963.67, 970.87, 1000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "62": [0.0, 0.0, 29.75, 75.07, 153.1, 228.34, 320.7, 431.58, 562.74, 754.05, 764.89, 775.41, 785.57, 795.38, 804.86, 814.06, 823.03, 831.78, 840.29, 848.52, 856.4, 863.87, 870.92, 877.59, 883.93, 890.02, 895.96, 901.88, 907.89, 914.18, 920.93, 928.34, 936.52, 945.4, 954.68, 963.67, 970.87, 1000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "63": [0.0, 0.0, 30.02, 75.79, 154.66, 230.81, 324.39, 436.88, 570.17, 764.89, 775.41, 785.57, 795.38, 804.86, 814.06, 823.03, 831.78, 840.29, 848.52, 856.4, 863.87, 870.92, 877.59, 883.93, 890.02, 895.96, 901.88, 907.89, 914.18, 920.93, 928.34, 936.52, 945.4, 954.68, 963.67, 970.87, 1000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "64": [0.0, 0.0, 30.28, 76.47, 156.15, 233.16, 327.9, 441.93, 577.28, 775.41, 785.57, 795.38, 804.86, 814.06, 823.03, 831.78, 840.29, 848.52, 856.4, 863.87, 870.92, 877.59, 883.93, 890.02, 895.96, 901.88, 907.89, 914.18, 920.93, 928.34, 936.52, 945.4, 954.68, 963.67, 970.87, 1000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "65": [0.0, 0.0, 30.53, 77.14, 157.58, 235.4, 331.2, 446.66, 584.02, 785.57, 795.38, 804.86, 814.06, 823.03, 831.78, 840.29, 848.52, 856.4, 863.87, 870.92, 877.59, 883.93, 890.02, 895.96, 901.88, 907.89, 914.18, 920.93, 928.34, 936.52, 945.4, 954.68, 963.67, 970.87, 1000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}, "F": {"14": [0.0, 0.0, 9.26, 23.39, 47.69, 70.98, 99.35, 133.02, 172.22, 228.65, 234.62, 240.78, 247.09, 253.58, 260.24, 267.08, 274.1, 281.3, 288.7, 296.27, 304.04, 311.99, 320.12, 328.4, 336.84, 345.43, 354.16, 363.03, 372.05, 381.23, 390.57, 400.08, 409.77, 419.63, 429.67, 439.87, 450.25, 460.79, 471.49, 482.33, 493.33, 504.49, 515.85, 527.43, 539.24, 551.29, 563.55, 575.99, 588.54, 601.16, 613.82, 626.53, 639.3, 652.17, 665.17, 678.3, 691.5, 704.71, 717.82, 730.74], "15": [0.0, 0.0, 9.5, 23.99, 48.91, 72.81, 101.92, 136.48, 176.72, 234.62, 240.78, 247.09, 253.58, 260.24, 267.08, 274.1, 281.3, 288.7, 296.27, 304.04, 311.99, 320.12, 328.4, 336.84, 345.43, 354.16, 363.03, 372.05, 381.23, 390.57, 400.08, 409.77, 419.63, 429.67, 439.87, 450.25, 460.79, 471.49, 482.33, 493.33, 504.49, 515.85, 527.43, 539.24, 551.29, 563.55, 575.99, 588.54, 601.16, 613.82, 626.53, 639.3, 652.17, 665.17, 678.3, 691.5, 704.71, 717.82, 730.74, 743.41], "16": [0.0, 0.0, 9.74, 24.6, 50.16, 74.69, 104.57, 140.04, 181.34, 240.78, 247.09, 253.58, 260.24, 267.08, 274.1, 281.3, 288.7, 296.27, 304.04, 311.99, 320.12, 328.4, 336.84, 345.43, 354.16, 363.03, 372.05, 381.23, 390.57, 400.08, 409.77, 419.63, 429.67, 439.87, 450.25, 460.79, 471.49, 482.33, 493.33, 504.49, 515.85, 527.43, 539.24, 551.29, 563.55, 575.99, 588.54, 601.16, 613.82, 626.53, 639.3, 652.17, 665.17, 678.3, 691.5, 704.71, 717.82, 730.74, 743.41, 755.81], "17": [0.0, 0.0, 9.99, 25.23, 51.46, 76.64, 107.31, 143.7, 186.09, 247.09, 253.58, 260.24, 267.08, 274.1, 281.3, 288.7, 296.27, 304.04, 311.99, 320.12, 328.4, 336.84, 345.43, 354.16, 363.03, 372.05, 381.23, 390.57, 400.08, 409.77, 419.63, 429.67, 439.87, 450.25, 460.79, 471.49, 482.33, 493.33, 504.49, 515.85, 527.43, 539.24, 551.29, 563.55, 575.99, 588.54, 601.16, 613.82, 626.53, 639.3, 652.17, 665.17, 678.3, 691.5, 704.71, 717.82, 730.74, 743.41, 755.81, 767.94], "18": [0.0, 0.0, 10.25, 25.89, 52.81, 78.64, 110.11, 147.47, 190.98, 253.58, 260.24, 267.08, 274.1, 281.3, 288.7, 296.27, 304.04, 311.99, 320.12, 328.4, 336.84, 345.43, 354.16, 363.03, 372.05, 381.23, 390.57, 400.08, 409.77, 419.63, 429.67, 439.87, 450.25, 460.79, 471.49, 482.33, 493.33, 504.49, 515.85, 527.43, 539.24, 551.29, 563.55, 575.99, 588.54, 601.16, 613.82, 626.53, 639.3, 652.17, 665.17, 678.3, 691.5, 704.71, 717.82, 730.74, 743.41, 755.81, 767.94, 779.81], "19": [0.0, 0.0, 10.51, 26.57, 54.19, 80.71, 113.01, 151.35, 196.0, 260.24, 267.08, 274.1, 281.3, 288.7, 296.27, 304.04, 311.99, 320.12, 328.4, 336.84, 345.43, 354.16, 363.03, 372.05, 381.23, 390.57, 400.08, 409.77, 419.63, 429.67, 439.87, 450.25, 460.79, 471.49, 482.33, 493.33, 504.49, 515.85, 527.43, 539.24, 551.29, 563.55, 575.99, 588.54, 601.16, 613.82, 626.53, 639.3, 652.17, 665.17, 678.3, 691.5, 704.71, 717.82, 730.74, 743.41, 755.81, 767.94, 779.81, 791.46], "20": [0.0, 0.0, 10.79, 27.27, 55.62, 82.83, 115.99, 155.33, 201.15, 267.08, 274.1, 281.3, 288.7, 296.27, 304.04, 311.99, 320.12, 328.4, 336.84, 345.43, 354.16, 363.03, 372.05, 381.23, 390.57, 400.08, 409.77, 419.63, 429.67, 439.87, 450.25, 460.79, 471.49, 482.33, 493.33, 504.49, 515.85, 527.43, 539.24, 551.29, 563.55, 575.99, 588.54, 601.16, 613.82, 626.53, 639.3, 652.17, 665.17, 678.3, 691.5, 704.71, 717.82, 730.74, 743.41, 755.81, 767.94, 779.81, 791.46, 802.87], "21": [0.0, 0.0, 11.08, 27.99, 57.09, 85.02, 119.04, 159.42, 206.44, 274.1, 281.3, 288.7, 296.27, 304.04, 311.99, 320.12, 328.4, 336.84, 345.43, 354.16, 363.03, 372.05, 381.23, 390.57, 400.08, 409.77, 419.63, 429.67, 439.87, 450.25, 460.79, 471.49, 482.33, 493.33, 504.49, 515.85, 527.43, 539.24, 551.29, 563.55, 575.99, 588.54, 601.16, 613.82, 626.53, 639.3, 652.17, 665.17, 678.3, 691.5, 704.71, 717.82, 730.74, 743.41, 755.81, 767.94, 779.81, 791.46, 802.87, 814.0], "22": [0.0, 0.0, 11.37, 28.73, 58.6, 87.26, 122.18, 163.62, 211.87, 281.3, 288.7, 296.27, 304.04, 311.99, 320.12, 328.4, 336.84, 345.43, 354.16, 363.03, 372.05, 381.23, 390.57, 400.08, 409.77, 419.63, 429.67, 439.87, 450.25, 460.79, 471.49, 482.33, 493.33, 504.49, 515.85, 527.43, 539.24, 551.29, 563.55, 575.99, 588.54, 601.16, 613.82, 626.53, 639.3, 652.17, 665.17, 678.3, 691.5, 704.71, 717.82, 730.74, 743.41, 755.81, 767.94, 779.81, 791.46, 802.87, 814.0, 824.78], "23": [0.0, 0.0, 11.67, 29.49, 60.14, 89.56, 125.4, 167.92, 217.44, 288.7, 296.27, 304.04, 311.99, 320.12, 328.4, 336.84, 345.43, 354.16, 363.03, 372.05, 381.23, 390.57, 400.08, 409.77, 419.63, 429.67, 439.87, 450.25, 460.79, 471.49, 482.33, 493.33, 504.49, 515.85, 527.43, 539.24, 551.29, 563.55, 575.99, 588.54, 601.16, 613.82, 626.53, 639.3, 652.17, 665.17, 678.3, 691.5, 704.71, 717.82, 730.74, 743.41, 755.81, 767.94, 779.81, 791.46, 802.87, 814.0, 824.78, 835.14], "24": [0.0, 0.0, 11.98, 30.26, 61.73, 91.92, 128.69, 172.34, 223.16, 296.27, 304.04, 311.99, 320.12, 328.4, 336.84, 345.43, 354.16, 363.03, 372.05, 381.23, 390.57, 400.08, 409.77, 419.63, 429.67, 439.87, 450.25, 460.79, 471.49, 482.33, 493.33, 504.49, 515.85, 527.43, 539.24, 551.29, 563.55, 575.99, 588.54, 601.16, 613.82, 626.53, 639.3, 652.17, 665.17, 678.3, 691.5, 704.71, 717.82, 730.74, 743.41, 755.81, 767.94, 779.81, 791.46, 802.87, 814.0, 824.78, 835.14, 845.03], "25": [0.0, 0.0, 12.29, 31.06, 63.35, 94.34, 132.08, 176.87, 229.01, 304.04, 311.99, 320.12, 328.4, 336.84, 345.43, 354.16, 363.03, 372.05, 381.23, 390.57, 400.08, 409.77, 419.63, 429.67, 439.87, 450.25, 460.79, 471.49, 482.33, 493.33, 504.49, 515.85, 527.43, 539.24, 551.29, 563.55, 575.99, 588.54, 601.16, 613.82, 626.53, 639.3, 652.17, 665.17, 678.3, 691.5, 704.71, 717.82, 730.74, 743.41, 755.81, 767.94, 779.81, 791.46, 802.87, 814.0, 824.78, 835.14, 845.03, 854.42], "26": [0.0, 0.0, 12.62, 31.88, 65.02, 96.82, 135.55, 181.5, 235.01, 311.99, 320.12, 328.4, 336.84, 345.43, 354.16, 363.03, 372.05, 381.23, 390.57, 400.08, 409.77, 419.63, 429.67, 439.87, 450.25, 460.79, 471.49, 482.33, 493.33, 504.49, 515.85, 527.43, 539.24, 551.29, 563.55, 575.99, 588.54, 601.16, 613.82, 626.53, 639.3, 652.17, 665.17, 678.3, 691.5, 704.71, 717.82, 730.74, 743.41, 755.81, 767.94, 779.81, 791.46, 802.87, 814.0, 824.78, 835.14, 845.03, 854.42, 863.34], "27": [0.0, 0.0, 12.95, 32.72, 66.72, 99.36, 139.1, 186.25, 241.15, 320.12, 328.4, 336.84, 345.43, 354.16, 363.03, 372.05, 381.23, 390.57, 400.08, 409.77, 419.63, 429.67, 439.87, 450.25, 460.79, 471.49, 482.33, 493.33, 504.49, 515.85, 527.43, 539.24, 551.29, 563.55, 575.99, 588.54, 601.16, 613.82, 626.53, 639.3, 652.17, 665.17, 678.3, 691.5, 704.71, 717.82, 730.74, 743.41, 755.81, 767.94, 779.81, 791.46, 802.87, 814.0, 824.78, 835.14, 845.03, 854.42, 863.34, 871.83], "28": [0.0, 0.0, 13.29, 33.57, 68.47, 101.96, 142.73, 191.11, 247.42, 328.4, 336.84, 345.43, 354.16, 363.03, 372.05, 381.23, 390.57, 400.08, 409.77, 419.63, 429.67, 439.87, 450.25, 460.79, 471.49, 482.33, 493.33, 504.49, 515.85, 527.43, 539.24, 551.29, 563.55, 575.99, 588.54, 601.16, 613.82, 626.53, 639.3, 652.17, 665.17, 678.3, 691.5, 704.71, 717.82, 730.74, 743.41, 755.81, 767.94, 779.81, 791.46, 802.87, 814.0, 824.78, 835.14, 845.03, 854.42, 863.34, 871.83, 879.96], "29": [0.0, 0.0, 13.64, 34.45, 70.26, 104.62, 146.45, 196.07, 253.81, 336.84, 345.43, 354.16, 363.03, 372.05, 381.23, 390.57, 400.08, 409.77, 419.63, 429.67, 439.87, 450.25, 460.79, 471.49, 482.33, 493.33, 504.49, 515.85, 527.43, 539.24, 551.29, 563.55, 575.99, 588.54, 601.16, 613.82, 626.53, 639.3, 652.17, 665.17, 678.3, 691.5, 704.71, 717.82, 730.74, 743.41, 755.81, 767.94, 779.81, 791.46, 802.87, 814.0, 824.78, 835.14, 845.03, 854.42, 863.34, 871.83, 879.96, 887.8], "30": [0.0, 0.0, 13.99, 35.35, 72.1, 107.35, 150.24, 201.12, 260.31, 345.43, 354.16, 363.03, 372.05, 381.23, 390.57, 400.08, 409.77, 419.63, 429.67, 439.87, 450.25, 460.79, 471.49, 482.33, 493.33, 504.49, 515.85, 527.43, 539.24, 551.29, 563.55, 575.99, 588.54, 601.16, 613.82, 626.53, 639.3, 652.17, 665.17, 678.3, 691.5, 704.71, 717.82, 730.74, 743.41, 755.81, 767.94, 779.81, 791.46, 802.87, 814.0, 824.78, 835.14, 845.03, 854.42, 863.34, 871.83, 879.96, 887.8, 895.46], "31": [0.0, 0.0, 14.36, 36.28, 73.97, 110.12, 154.1, 206.25, 266.91, 354.16, 363.03, 372.05, 381.23, 390.57, 400.08, 409.77, 419.63, 429.67, 439.87, 450.25, 460.79, 471.49, 482.33, 493.33, 504.49, 515.85, 527.43, 539.24, 551.29, 563.55, 575.99, 588.54, 601.16, 613.82, 626.53, 639.3, 652.17, 665.17, 678.3, 691.5, 704.71, 717.82, 730.74, 743.41, 755.81, 767.94, 779.81, 791.46, 802.87, 814.0, 824.78, 835.14, 845.03, 854.42, 863.34, 871.83, 879.96, 887.8, 895.46, 903.04], "32": [0.0, 0.0, 14.73, 37.22, 75.88, 112.93, 158.01, 211.46, 273.62, 363.03, 372.05, 381.23, 390.57, 400.08, 409.77, 419.63, 429.67, 439.87, 450.25, 460.79, 471.49, 482.33, 493.33, 504.49, 515.85, 527.43, 539.24, 551.29, 563.55, 575.99, 588.54, 601.16, 613.82, 626.53, 639.3, 652.17, 665.17, 678.3, 691.5, 704.71, 717.82, 730.74, 743.41, 755.81, 767.94, 779.81, 791.46, 802.87, 814.0, 824.78, 835.14, 845.03, 854.42, 863.34, 871.83, 879.96, 887.8, 895.46, 903.04, 910.69], "33": [0.0, 0.0, 15.11, 38.17, 77.81, 115.78, 161.98, 216.74, 280.43, 372.05, 381.23, 390.57, 400.08, 409.77, 419.63, 429.67, 439.87, 450.25, 460.79, 471.49, 482.33, 493.33, 504.49, 515.85, 527.43, 539.24, 551.29, 563.55, 575.99, 588.54, 601.16, 613.82, 626.53, 639.3, 652.17, 665.17, 678.3, 691.5, 704.71, 717.82, 730.74, 743.41, 755.81, 767.94, 779.81, 791.46, 802.87, 814.0, 824.78, 835.14, 845.03, 854.42, 863.34, 871.83, 879.96, 887.8, 895.46, 903.04, 910.69, 918.57], "34": [0.0, 0.0, 15.5, 39.14, 79.76, 118.67, 165.99, 222.09, 287.34, 381.23, 390.57, 400.08, 409.77, 419.63, 429.67, 439.87, 450.25, 460.79, 471.49, 482.33, 493.33, 504.49, 515.85, 527.43, 539.24, 551.29, 563.55, 575.99, 588.54, 601.16, 613.82, 626.53, 639.3, 652.17, 665.17, 678.3, 691.5, 704.71, 717.82, 730.74, 743.41, 755.81, 767.94, 779.81, 791.46, 802.87, 814.0, 824.78, 835.14, 845.03, 854.42, 863.34, 871.83, 879.96, 887.8, 895.46, 903.04, 910.69, 918.57, 926.87], "35": [0.0, 0.0, 15.89, 40.11, 81.72, 121.57, 170.04, 227.51, 294.37, 390.57, 400.08, 409.77, 419.63, 429.67, 439.87, 450.25, 460.79, 471.49, 482.33, 493.33, 504.49, 515.85, 527.43, 539.24, 551.29, 563.55, 575.99, 588.54, 601.16, 613.82, 626.53, 639.3, 652.17, 665.17, 678.3, 691.5, 704.71, 717.82, 730.74, 743.41, 755.81, 767.94, 779.81, 791.46, 802.87, 814.0, 824.78, 835.14, 845.03, 854.42, 863.34, 871.83, 879.96, 887.8, 895.46, 903.04, 910.69, 918.57, 926.87, 935.69], "36": [0.0, 0.0, 16.28, 41.08, 83.7, 124.51, 174.15, 233.01, 301.51, 400.08, 409.77, 419.63, 429.67, 439.87, 450.25, 460.79, 471.49, 482.33, 493.33, 504.49, 515.85, 527.43, 539.24, 551.29, 563.55, 575.99, 588.54, 601.16, 613.82, 626.53, 639.3, 652.17, 665.17, 678.3, 691.5, 704.71, 717.82, 730.74, 743.41, 755.81, 767.94, 779.81, 791.46, 802.87, 814.0, 824.78, 835.14, 845.03, 854.42, 863.34, 871.83, 879.96, 887.8, 895.46, 903.04, 910.69, 918.57, 926.87, 935.69, 945.0], "37": [0.0, 0.0, 16.67, 42.06, 85.69, 127.48, 178.31, 238.6, 308.77, 409.77, 419.63, 429.67, 439.87, 450.25, 460.79, 471.49, 482.33, 493.33, 504.49, 515.85, 527.43, 539.24, 551.29, 563.55, 575.99, 588.54, 601.16, 613.82, 626.53, 639.3, 652.17, 665.17, 678.3, 691.5, 704.71, 717.82, 730.74, 743.41, 755.81, 767.94, 779.81, 791.46, 802.87, 814.0, 824.78, 835.14, 845.03, 854.42, 863.34, 871.83, 879.96, 887.8, 895.46, 903.04, 910.69, 918.57, 926.87, 935.69, 945.0, 954.53], "38": [0.0, 0.0, 17.06, 43.05, 87.71, 130.49, 182.54, 244.29, 316.17, 419.63, 429.67, 439.87, 450.25, 460.79, 471.49, 482.33, 493.33, 504.49, 515.85, 527.43, 539.24, 551.29, 563.55, 575.99, 588.54, 601.16, 613.82, 626.53, 639.3, 652.17, 665.17, 678.3, 691.5, 704.71, 717.82, 730.74, 743.41, 755.81, 767.94, 779.81, 791.46, 802.87, 814.0, 824.78, 835.14, 845.03, 854.42, 863.34, 871.83, 879.96, 887.8, 895.46, 903.04, 910.69, 918.57, 926.87, 935.69, 945.0, 954.53, 963.63], "39": [0.0, 0.0, 17.45, 44.05, 89.75, 133.54, 186.84, 250.08, 323.7, 429.67, 439.87, 450.25, 460.79, 471.49, 482.33, 493.33, 504.49, 515.85, 527.43, 539.24, 551.29, 563.55, 575.99, 588.54, 601.16, 613.82, 626.53, 639.3, 652.17, 665.17, 678.3, 691.5, 704.71, 717.82, 730.74, 743.41, 755.81, 767.94, 779.81, 791.46, 802.87, 814.0, 824.78, 835.14, 845.03, 854.42, 863.34, 871.83, 879.96, 887.8, 895.46, 903.04, 910.69, 918.57, 926.87, 935.69, 945.0, 954.53, 963.63, 970.87], "40": [0.0, 0.0, 17.85, 45.06, 91.83, 136.65, 191.22, 255.96, 331.35, 439.87, 450.25, 460.79, 471.49, 482.33, 493.33, 504.49, 515.85, 527.43, 539.24, 551.29, 563.55, 575.99, 588.54, 601.16, 613.82, 626.53, 639.3, 652.17, 665.17, 678.3, 691.5, 704.71, 717.82, 730.74, 743.41, 755.81, 767.94, 779.81, 791.46, 802.87, 814.0, 824.78, 835.14, 845.03, 854.42, 863.34, 871.83, 879.96, 887.8, 895.46, 903.04, 910.69, 918.57, 926.87, 935.69, 945.0, 954.53, 963.63, 970.87, 1000.0], "41": [0.0, 0.0, 18.26, 46.1, 93.95, 139.82, 195.68, 261.95, 339.14, 450.25, 460.79, 471.49, 482.33, 493.33, 504.49, 515.85, 527.43, 539.24, 551.29, 563.55, 575.99, 588.54, 601.16, 613.82, 626.53, 639.3, 652.17, 665.17, 678.3, 691.5, 704.71, 717.82, 730.74, 743.41, 755.81, 767.94, 779.81, 791.46, 802.87, 814.0, 824.78, 835.14, 845.03, 854.42, 863.34, 871.83, 879.96, 887.8, 895.46, 903.04, 910.69, 918.57, 926.87, 935.69, 945.0, 954.53, 963.63, 970.87, 1000.0, 0.0], "42": [0.0, 0.0, 18.68, 47.15, 96.11, 143.05, 200.21, 268.04, 347.05, 460.79, 471.49, 482.33, 493.33, 504.49, 515.85, 527.43, 539.24, 551.29, 563.55, 575.99, 588.54, 601.16, 613.82, 626.53, 639.3, 652.17, 665.17, 678.3, 691.5, 704.71, 717.82, 730.74, 743.41, 755.81, 767.94, 779.81, 791.46, 802.87, 814.0, 824.78, 835.14, 845.03, 854.42, 863.34, 871.83, 879.96, 887.8, 895.46, 903.04, 910.69, 918.57, 926.87, 935.69, 945.0, 954.53, 963.63, 970.87, 1000.0, 0.0, 0.0], "43": [0.0, 0.0, 19.1, 48.23, 98.31, 146.34, 204.82, 274.23, 355.08, 471.49, 482.33, 493.33, 504.49, 515.85, 527.43, 539.24, 551.29, 563.55, 575.99, 588.54, 601.16, 613.82, 626.53, 639.3, 652.17, 665.17, 678.3, 691.5, 704.71, 717.82, 730.74, 743.41, 755.81, 767.94, 779.81, 791.46, 802.87, 814.0, 824.78, 835.14, 845.03, 854.42, 863.34, 871.83, 879.96, 887.8, 895.46, 903.04, 910.69, 918.57, 926.87, 935.69, 945.0, 954.53, 963.63, 970.87, 1000.0, 0.0, 0.0, 0.0], "44": [0.0, 0.0, 19.53, 49.32, 100.55, 149.67, 209.5, 280.51, 363.23, 482.33, 493.33, 504.49, 515.85, 527.43, 539.24, 551.29, 563.55, 575.99, 588.54, 601.16, 613.82, 626.53, 639.3, 652.17, 665.17, 678.3, 691.5, 704.71, 717.82, 730.74, 743.41, 755.81, 767.94, 779.81, 791.46, 802.87, 814.0, 824.78, 835.14, 845.03, 854.42, 863.34, 871.83, 879.96, 887.8, 895.46, 903.04, 910.69, 918.57, 926.87, 935.69, 945.0, 954.53, 963.63, 970.87, 1000.0, 0.0, 0.0, 0.0, 0.0], "45": [0.0, 0.0, 19.97, 50.44, 102.82, 153.06, 214.25, 286.87, 371.48, 493.33, 504.49, 515.85, 527.43, 539.24, 551.29, 563.55, 575.99, 588.54, 601.16, 613.82, 626.53, 639.3, 652.17, 665.17, 678.3, 691.5, 704.71, 717.82, 730.74, 743.41, 755.81, 767.94, 779.81, 791.46, 802.87, 814.0, 824.78, 835.14, 845.03, 854.42, 863.34, 871.83, 879.96, 887.8, 895.46, 903.04, 910.69, 918.57, 926.87, 935.69, 945.0, 954.53, 963.63, 970.87, 1000.0, 0.0, 0.0, 0.0, 0.0, 0.0], "46": [0.0, 0.0, 20.42, 51.56, 105.12, 156.49, 219.05, 293.3, 379.84, 504.49, 515.85, 527.43, 539.24, 551.29, 563.55, 575.99, 588.54, 601.16, 613.82, 626.53, 639.3, 652.17, 665.17, 678.3, 691.5, 704.71, 717.82, 730.74, 743.41, 755.81, 767.94, 779.81, 791.46, 802.87, 814.0, 824.78, 835.14, 845.03, 854.42, 863.34, 871.83, 879.96, 887.8, 895.46, 903.04, 910.69, 918.57, 926.87, 935.69, 945.0, 954.53, 963.63, 970.87, 1000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "47": [0.0, 0.0, 20.87, 52.71, 107.45, 159.95, 223.89, 299.81, 388.32, 515.85, 527.43, 539.24, 551.29, 563.55, 575.99, 588.54, 601.16, 613.82, 626.53, 639.3, 652.17, 665.17, 678.3, 691.5, 704.71, 717.82, 730.74, 743.41, 755.81, 767.94, 779.81, 791.46, 802.87, 814.0, 824.78, 835.14, 845.03, 854.42, 863.34, 871.83, 879.96, 887.8, 895.46, 903.04, 910.69, 918.57, 926.87, 935.69, 945.0, 954.53, 963.63, 970.87, 1000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "48": [0.0, 0.0, 21.33, 53.86, 109.79, 163.44, 228.78, 306.41, 396.93, 527.43, 539.24, 551.29, 563.55, 575.99, 588.54, 601.16, 613.82, 626.53, 639.3, 652.17, 665.17, 678.3, 691.5, 704.71, 717.82, 730.74, 743.41, 755.81, 767.94, 779.81, 791.46, 802.87, 814.0, 824.78, 835.14, 845.03, 854.42, 863.34, 871.83, 879.96, 887.8, 895.46, 903.04, 910.69, 918.57, 926.87, 935.69, 945.0, 954.53, 963.63, 970.87, 1000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "49": [0.0, 0.0, 21.79, 55.02, 112.15, 166.95, 233.73, 313.1, 405.71, 539.24, 551.29, 563.55, 575.99, 588.54, 601.16, 613.82, 626.53, 639.3, 652.17, 665.17, 678.3, 691.5, 704.71, 717.82, 730.74, 743.41, 755.81, 767.94, 779.81, 791.46, 802.87, 814.0, 824.78, 835.14, 845.03, 854.42, 863.34, 871.83, 879.96, 887.8, 895.46, 903.04, 910.69, 918.57, 926.87, 935.69, 945.0, 954.53, 963.63, 970.87, 1000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "50": [0.0, 0.0, 22.25, 56.17, 114.51, 170.5, 238.75, 319.91, 414.66, 551.29, 563.55, 575.99, 588.54, 601.16, 613.82, 626.53, 639.3, 652.17, 665.17, 678.3, 691.5, 704.71, 717.82, 730.74, 743.41, 755.81, 767.94, 779.81, 791.46, 802.87, 814.0, 824.78, 835.14, 845.03, 854.42, 863.34, 871.83, 879.96, 887.8, 895.46, 903.04, 910.69, 918.57, 926.87, 935.69, 945.0, 954.53, 963.63, 970.87, 1000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "51": [0.0, 0.0, 22.71, 57.33, 116.9, 174.1, 243.86, 326.86, 423.79, 563.55, 575.99, 588.54, 601.16, 613.82, 626.53, 639.3, 652.17, 665.17, 678.3, 691.5, 704.71, 717.82, 730.74, 743.41, 755.81, 767.94, 779.81, 791.46, 802.87, 814.0, 824.78, 835.14, 845.03, 854.42, 863.34, 871.83, 879.96, 887.8, 895.46, 903.04, 910.69, 918.57, 926.87, 935.69, 945.0, 954.53, 963.63, 970.87, 1000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "52": [0.0, 0.0, 23.16, 58.5, 119.32, 177.76, 249.08, 33.35, 433.07, 575.99, 588.54, 601.16, 613.82, 626.53, 639.3, 652.17, 665.17, 678.3, 691.5, 704.71, 717.82, 730.74, 743.41, 755.81, 767.94, 779.81, 791.46, 802.87, 814.0, 824.78, 835.14, 845.03, 854.42, 863.34, 871.83, 879.96, 887.8, 895.46, 903.04, 910.69, 918.57, 926.87, 935.69, 945.0, 954.53, 963.63, 970.87, 1000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "53": [0.0, 0.0, 23.63, 59.69, 121.79, 181.51, 254.42, 341.17, 442.49, 588.54, 601.16, 613.82, 626.53, 639.3, 652.17, 665.17, 678.3, 691.5, 704.71, 717.82, 730.74, 743.41, 755.81, 767.94, 779.81, 791.46, 802.87, 814.0, 824.78, 835.14, 845.03, 854.42, 863.34, 871.83, 879.96, 887.8, 895.46, 903.04, 910.69, 918.57, 926.87, 935.69, 945.0, 954.53, 963.63, 970.87, 1000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "54": [0.0, 0.0, 24.1, 60.92, 124.35, 185.37, 259.86, 348.49, 451.97, 601.16, 613.82, 626.53, 639.3, 652.17, 665.17, 678.3, 691.5, 704.71, 717.82, 730.74, 743.41, 755.81, 767.94, 779.81, 791.46, 802.87, 814.0, 824.78, 835.14, 845.03, 854.42, 863.34, 871.83, 879.96, 887.8, 895.46, 903.04, 910.69, 918.57, 926.87, 935.69, 945.0, 954.53, 963.63, 970.87, 1000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "55": [0.0, 0.0, 24.6, 62.2, 126.98, 189.31, 265.38, 355.86, 461.48, 613.82, 626.53, 639.3, 652.17, 665.17, 678.3, 691.5, 704.71, 717.82, 730.74, 743.41, 755.81, 767.94, 779.81, 791.46, 802.87, 814.0, 824.78, 835.14, 845.03, 854.42, 863.34, 871.83, 879.96, 887.8, 895.46, 903.04, 910.69, 918.57, 926.87, 935.69, 945.0, 954.53, 963.63, 970.87, 1000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "56": [0.0, 0.0, 25.12, 63.52, 134.68, 193.31, 270.93, 363.23, 471.0, 626.53, 639.3, 652.17, 665.17, 678.3, 691.5, 704.71, 717.82, 730.74, 743.41, 755.81, 767.94, 779.81, 791.46, 802.87, 814.0, 824.78, 835.14, 845.03, 854.42, 863.34, 871.83, 879.96, 887.8, 895.46, 903.04, 910.69, 918.57, 926.87, 935.69, 945.0, 954.53, 963.63, 970.87, 1000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "57": [0.0, 0.0, 25.66, 64.87, 132.41, 197.32, 276.46, 370.56, 480.52, 639.3, 652.17, 665.17, 678.3, 691.5, 704.71, 717.82, 730.74, 743.41, 755.81, 767.94, 779.81, 791.46, 802.87, 814.0, 824.78, 835.14, 845.03, 854.42, 863.34, 871.83, 879.96, 887.8, 895.46, 903.04, 910.69, 918.57, 926.87, 935.69, 945.0, 954.53, 963.63, 970.87, 1000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "58": [0.0, 0.0, 26.2, 66.24, 135.13, 201.27, 281.91, 377.85, 490.03, 652.17, 665.17, 678.3, 691.5, 704.71, 717.82, 730.74, 743.41, 755.81, 767.94, 779.81, 791.46, 802.87, 814.0, 824.78, 835.14, 845.03, 854.42, 863.34, 871.83, 879.96, 887.8, 895.46, 903.04, 910.69, 918.57, 926.87, 935.69, 945.0, 954.53, 963.63, 970.87, 1000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "59": [0.0, 0.0, 26.75, 67.57, 137.77, 205.13, 287.28, 385.09, 499.58, 665.17, 678.3, 691.5, 704.71, 717.82, 730.74, 743.41, 755.81, 767.94, 779.81, 791.46, 802.87, 814.0, 824.78, 835.14, 845.03, 854.42, 863.34, 871.83, 879.96, 887.8, 895.46, 903.04, 910.69, 918.57, 926.87, 935.69, 945.0, 954.53, 963.63, 970.87, 1000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "60": [0.0, 0.0, 27.27, 68.84, 140.3, 208.88, 292.56, 392.31, 509.18, 678.3, 691.5, 704.71, 717.82, 730.74, 743.41, 755.81, 767.94, 779.81, 791.46, 802.87, 814.0, 824.78, 835.14, 845.03, 854.42, 863.34, 871.83, 879.96, 887.8, 895.46, 903.04, 910.69, 918.57, 926.87, 935.69, 945.0, 954.53, 963.63, 970.87, 1000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "61": [0.0, 0.0, 27.76, 70.04, 142.73, 212.52, 297.79, 399.52, 518.81, 691.5, 704.71, 717.82, 730.74, 743.41, 755.81, 767.94, 779.81, 791.46, 802.87, 814.0, 824.78, 835.14, 845.03, 854.42, 863.34, 871.83, 879.96, 887.8, 895.46, 903.04, 910.69, 918.57, 926.87, 935.69, 945.0, 954.53, 963.63, 970.87, 1000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "62": [0.0, 0.0, 28.21, 71.17, 145.07, 216.11, 303.0, 406.73, 528.45, 704.71, 717.82, 730.74, 743.41, 755.81, 767.94, 779.81, 791.46, 802.87, 814.0, 824.78, 835.14, 845.03, 854.42, 863.34, 871.83, 879.96, 887.8, 895.46, 903.04, 910.69, 918.57, 926.87, 935.69, 945.0, 954.53, 963.63, 970.87, 1000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "63": [0.0, 0.0, 28.63, 72.27, 147.39, 219.71, 308.22, 413.93, 538.03, 717.82, 730.74, 743.41, 755.81, 767.94, 779.81, 791.46, 802.87, 814.0, 824.78, 835.14, 845.03, 854.42, 863.34, 871.83, 879.96, 887.8, 895.46, 903.04, 910.69, 918.57, 926.87, 935.69, 945.0, 954.53, 963.63, 970.87, 1000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "64": [0.0, 0.0, 29.05, 73.37, 149.75, 223.35, 313.45, 421.08, 547.47, 730.74, 743.41, 755.81, 767.94, 779.81, 791.46, 802.87, 814.0, 824.78, 835.14, 845.03, 854.42, 863.34, 871.83, 879.96, 887.8, 895.46, 903.04, 910.69, 918.57, 926.87, 935.69, 945.0, 954.53, 963.63, 970.87, 1000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "65": [0.0, 0.0, 29.49, 74.53, 152.18, 227.03, 318.65, 428.09, 556.7, 743.41, 755.81, 767.94, 779.81, 791.46, 802.87, 814.0, 824.78, 835.14, 845.03, 854.42, 863.34, 871.83, 879.96, 887.8, 895.46, 903.04, 910.69, 918.57, 926.87, 935.69, 945.0, 954.53, 963.63, 970.87, 1000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}}, "WV10": {"M": {"32": [0.0, 0.0, 15.51, 39.19, 79.94, 119.05, 166.66, 223.16, 288.93, 383.56, 392.92, 402.4, 411.98, 421.65, 431.41, 441.23, 450.99, 460.7, 470.32, 479.68, 489.02, 498.03, 506.51, 514.7, 522.51, 529.89, 536.91, 543.38, 549.49, 555.16, 560.47, 565.29, 569.51, 573.32, 576.69, 579.64, 582.3, 584.65, 586.72, 588.47, 589.89, 590.74, 591.32, 591.55, 591.47, 591.14, 590.92, 590.59, 590.19, 589.77, 589.33, 588.97, 588.67, 588.42, 588.22, 588.05, 587.82, 587.64, 587.49, 587.32], "37": [0.0, 0.0, 17.59, 44.44, 90.6, 134.87, 188.75, 252.68, 327.08, 434.13, 444.01, 453.84, 463.61, 473.27, 482.79, 492.12, 501.14, 509.77, 518.0, 525.8, 533.3, 540.3, 546.9, 553.0, 558.7, 564.0, 568.9, 573.1, 577.0, 580.3, 583.3, 585.9, 588.3, 590.4, 592.1, 593.6, 594.48, 595.06, 595.29, 595.22, 594.88, 594.66, 594.33, 593.93, 593.5, 593.07, 592.7, 592.4, 592.15, 591.93, 591.74, 591.57, 591.4, 591.23, 591.05, 590.85, 590.65, 590.45, 590.1, 589.8], "40": [0.0, 0.0, 18.91, 47.74, 97.33, 144.86, 202.72, 271.34, 351.23, 466.18, 475.9, 485.48, 494.86, 503.93, 512.62, 520.92, 528.79, 536.3, 543.3, 549.9, 556.1, 561.8, 567.2, 572.1, 576.4, 580.2, 583.6, 586.6, 589.3, 591.7, 593.8, 595.5, 597.0, 597.9, 598.5, 598.7, 598.68, 598.35, 598.13, 597.81, 597.42, 597.0, 596.57, 596.21, 595.92, 595.67, 595.46, 595.27, 595.11, 594.94, 594.78, 594.6, 594.41, 594.2, 593.9, 593.7, 593.4, 593.1, 592.8, 592.3], "43": [0.0, 0.0, 20.24, 51.1, 104.15, 155.0, 216.89, 290.32, 375.8, 498.83, 507.98, 516.74, 525.12, 533.07, 540.65, 547.78, 554.47, 560.7, 566.48, 571.88, 576.88, 581.18, 585.18, 588.58, 591.58, 594.28, 596.78, 598.88, 600.68, 602.18, 603.08, 603.68, 603.98, 603.98, 603.68, 603.48, 603.12, 602.74, 602.35, 601.94, 601.6, 601.33, 601.1, 600.91, 600.75, 600.6, 600.45, 600.3, 600.15, 599.97, 599.77, 599.55, 599.31, 599.04, 598.78, 598.48, 598.08, 0.0, 0.0, 0.0]}, "F": {"28": [0.0, 0.0, 13.06, 33.0, 67.3, 100.2, 140.27, 187.8, 243.13, 322.71, 330.51, 338.39, 346.36, 354.39, 362.48, 370.57, 378.68, 386.82, 394.92, 403.1, 411.3, 419.44, 427.34, 435.2, 442.9, 450.54, 457.81, 464.92, 471.82, 478.36, 484.82, 490.9, 496.71, 502.33, 507.71, 512.82, 517.69, 522.28, 526.55, 530.51, 534.39, 538.2, 541.9, 545.45, 548.99, 552.12, 554.77, 557.01, 558.88, 560.41, 561.92, 563.23, 564.32, 565.27, 566.05, 566.84, 567.53, 568.16, 568.8, 569.31]}}}};
+
+
+
+// ═════════════════════════ THEME BY HOUR ═════════════════════════
+function pickTheme(){
+  const h = new Date().getHours();
+  if(h>=0 && h<6) return 'madrugada';
+  if(h>=6 && h<12) return 'manha';
+  if(h>=12 && h<18) return 'tarde';
+  return 'noite';
+}
+// ── Geolocalização: pegar cidade real do dispositivo ──────────────────────
+let _geoCity = null; // cache
+
+function fetchGeoCity(){
+  if(!navigator.geolocation) return;
+  navigator.geolocation.getCurrentPosition(
+    pos => {
+      const {latitude: lat, longitude: lng} = pos.coords;
+      // Reverse geocode via nominatim (gratuito, sem API key)
+      fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json&accept-language=pt-BR`)
+        .then(r => r.json())
+        .then(data => {
+          // Pegar cidade ou município
+          const addr = data.address || {};
+          _geoCity = addr.city || addr.town || addr.village || addr.municipality || addr.county || null;
+          applyTheme(); // re-renderizar com a cidade real
+        })
+        .catch(() => {}); // se falhar, mantém sem cidade
+    },
+    () => {} // se usuário negar, mantém sem cidade
+  );
+}
+
+function applyTheme(){
+  const t = pickTheme();
+  document.documentElement.setAttribute('data-theme', t);
+  const labels = {madrugada:'Madrugada', manha:'Manhã', tarde:'Tarde', noite:'Noite'};
+  const city = _geoCity ? ` · ${_geoCity}` : '';
+  document.getElementById('theme-pill').textContent = labels[t] + city;
+}
+function tickClock(){
+  const now = new Date();
+  document.getElementById('ts-date').textContent = now.toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'long',year:'numeric'});
+  document.getElementById('ts-time').innerHTML = '<strong>'+now.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+'</strong>';
+  applyTheme();
+}
+
+// ═════════════════════════ FORMATTERS ═════════════════════════
+const fmtBRL = (v)=> v===0 ? '—' : 'R$ '+Math.round(v).toLocaleString('pt-BR');
+const fmtBRLfull = (v)=> v.toLocaleString('pt-BR',{style:'currency',currency:'BRL',maximumFractionDigits:2});
+const fmtBRLcompact = (v)=>{
+  if(v===0) return '—';
+  if(Math.abs(v)>=1e6) return 'R$ '+(v/1e6).toFixed(1)+'M';
+  if(Math.abs(v)>=1e3) return 'R$ '+(v/1e3).toFixed(0)+'k';
+  return 'R$ '+Math.round(v);
+};
+const fmtPct = (v,dec=1)=> (v*100).toFixed(dec).replace('.',',')+'%';
+const fmtNum = (v,dec=2)=> v.toLocaleString('pt-BR',{minimumFractionDigits:dec,maximumFractionDigits:dec});
+const fmtDate = (d)=> d.toLocaleDateString('pt-BR',{month:'2-digit',year:'numeric'});
+
+// ═════════════════════════ DB3 CALCULATION ═════════════════════════
+// Replicates the spreadsheet DB3 logic in JS, for any product/sex/age
+// Input: { produto, sexo, idade, classe, cs, ipca, cdi, dataNasc?, dataInicio? }
+// Output: { rows: [...60 rows...], premioAnual, premioY10, premioTotal, premioTotalIPCA, custoCapital, idadeNum, dataInicio }
+
+function getResgateUnitario(produto, classe, sexo, idade){
+  // Returns array of 60 monthly resgate-per-1000 values for an age/sex/product
+  const db = (DB2[classe] && DB2[classe][produto] && DB2[classe][produto][sexo]) || {};
+  const arr = db[String(idade)];
+  if(arr) return arr;
+  // No data for this exact age — try to find nearest with same sex
+  const ages = Object.keys(db).map(Number).sort((a,b)=>a-b);
+  if(!ages.length) return null;
+  // Pick closest by absolute difference
+  let best = ages[0], bestDiff = Math.abs(ages[0]-idade);
+  for(const a of ages){
+    const d = Math.abs(a-idade);
+    if(d < bestDiff){bestDiff=d; best=a;}
+  }
+  return db[String(best)];
+}
+
+function getPremioUnitario(produto, classe, sexo, idade){
+  const db = (DB1[classe] && DB1[classe][produto] && DB1[classe][produto][sexo]) || {};
+  const k = String(idade);
+  if(db[k] !== undefined) return db[k];
+  // Closest-age fallback
+  const ages = Object.keys(db).map(Number);
+  if(!ages.length) return null;
+  let best = ages[0], bestDiff = Math.abs(ages[0]-idade);
+  for(const a of ages){
+    const d = Math.abs(a-idade);
+    if(d < bestDiff){bestDiff=d; best=a;}
+  }
+  return db[String(best)];
+}
+
+function calcularDB3(input){
+  const { produto, sexo, classe='STANDARD', cs, ipca, cdi, idadeInicio, dataInicio, apolice } = input;
+  // apolice (opcional): {
+  //   csEmissao: number,         // CS no Y1 (input usuário)
+  //   csAtual: number,           // CS no PDF (na data do print)
+  //   premioAnualEmissao: num,   // prêmio anual em Y1 (decompondo do PDF: se mensal, *12 → vai pra Y_atual real e descontamos)
+  //   premioAnualAtual: number,  // prêmio anual atual (PDF * 12 se mensal)
+  //   ipcaApolice: number,       // taxa calculada (((CS_atual/CS_emissao)^(1/anos))-1)
+  //   anoAtualIdx: number,       // 0-based: 0..n-1 (qual rows[i] é "hoje")
+  //   dataEmissao: Date,         // Y1 = ano dessa data
+  // }
+
+  // Pega resgate unitário (array de 60)
+  const resgUnit = getResgateUnitario(produto, classe, sexo, idadeInicio);
+  if(!resgUnit) return { error: `Sem dados de resgate para ${produto}/${sexo}/idade ${idadeInicio}.` };
+  // Pega prêmio unitário (escalar)
+  const premUnit = getPremioUnitario(produto, classe, sexo, idadeInicio);
+  if(premUnit==null) return { error: `Sem dados de prêmio para ${produto}/${sexo}/idade ${idadeInicio}.` };
+
+  // Pagamento ativo: WL05 paga anos 1-5; WL10/WV10 pagam anos 1-10
+  const maxPagAno = produto==='WL05' ? 5 : 10;
+
+  const rows = [];
+  // Prêmio Y1 — fonte de verdade é o espelho (premioAnualAtual = valor do ano CORRENTE, Y7)
+  // premioAnualAtual já foi corrigido (anoAtualIdx+1) vezes pelo ipcaApólice desde Y1
+  // Ex: Y7 = 6 anos após Y1 → divisor = 6 = anoAtualIdx+1
+  // IMPORTANTE: anoAtualIdx=5 (Y6, último ano completo), então Y7=corrente→anoAtualIdx+1=6
+  let premioAnual_y1;
+  if(apolice && apolice.premioAnualAtual && apolice.ipcaApolice && apolice.anoAtualIdx >= 0){
+    // premioAnualAtual É o prêmio do ano corrente (anoAtualIdx+1 correções sobre Y1)
+    premioAnual_y1 = apolice.premioAnualAtual / Math.pow(1 + apolice.ipcaApolice, apolice.anoAtualIdx + 1);
+  } else if(apolice && apolice.premioAnualEmissao && apolice.premioAnualEmissao > 0){
+    premioAnual_y1 = apolice.premioAnualEmissao;
+  } else {
+    premioAnual_y1 = cs * premUnit / 1000;
+  }
+
+  for(let n=1; n<=60; n++){
+    const idx = n-1;
+    let dt;
+    if(n===1){
+      if(apolice && apolice.dataEmissao){
+        // No modo apólice, Y1 = data de emissão da apólice
+        dt = new Date(apolice.dataEmissao.getFullYear(), apolice.dataEmissao.getMonth(), apolice.dataEmissao.getDate());
+      } else {
+        // EOMONTH(today,0)+1 -> primeiro dia do mês seguinte
+        const today = new Date();
+        const eom = new Date(today.getFullYear(), today.getMonth()+1, 1);
+        dt = eom;
+      }
+    } else {
+      // dt anterior + 1 ano
+      const prev = rows[idx-1].dt;
+      dt = new Date(prev.getFullYear()+1, prev.getMonth(), prev.getDate());
+    }
+
+    const idade = idadeInicio + (n-1);
+
+    // Prêmio Anual (D/E/F columns) — 0 se passou de maxPagAno; senão repete y1
+    const premioMes = (n <= maxPagAno) ? premioAnual_y1 : 0;
+
+    // Prêmio Acumulado nominal (G/H/I)
+    let premAcNom;
+    if(n===1) premAcNom = premioMes;
+    else if(n <= maxPagAno) premAcNom = premioMes + rows[idx-1].premAcNom;
+    else premAcNom = rows[maxPagAno-1].premAcNom; // congela após pagamentos terminarem
+
+    // CS nominal (J) = constante = cs
+    const csNom = cs;
+
+    // Resgate nominal (K/L/M) = cs * resgUnit[n-1] / 1000
+    const resgNom = cs * resgUnit[idx] / 1000;
+
+    // Em modo apólice: nos anos históricos (n ≤ anoAtualN), usar IPCA medido da apólice
+    // para que as curvas "teóricas" e "reais" coincidam até o ano atual.
+    // A partir de Y_atual+1, ambas usam o IPCA do input do usuário (projeção futura).
+    const anoAtualN_global = apolice ? (apolice.anoAtualIdx + 1) : 0;
+    const ipcaEfetivo = (apolice && n <= anoAtualN_global)
+      ? apolice.ipcaApolice  // histórico: IPCA medido da apólice
+      : ipca;                // projeção: IPCA input do usuário
+
+    // Prêmio acumulado IPCA-corrigido — usa ipcaEfetivo para coincidir com real no histórico
+    let premAcIpca;
+    if(n===1){
+      premAcIpca = premioMes;
+    } else if(n <= maxPagAno){
+      premAcIpca = premioMes*(1+ipcaEfetivo) + rows[idx-1].premAcIpca;
+    } else {
+      premAcIpca = rows[maxPagAno-1].premAcIpca;
+    }
+
+    // CS IPCA — usa ipcaEfetivo: histórico=ipcaApolice, projeção=ipca input
+    let csIpca;
+    if(n===1) csIpca = cs;
+    else csIpca = (1+ipcaEfetivo) * rows[idx-1].csIpca;
+
+    // Resgate IPCA-corrigido — usa ipcaEfetivo
+    let resgIpca;
+    if(n<=2) resgIpca = 0;
+    else resgIpca = resgNom * Math.pow(1+ipcaEfetivo, n);
+
+    // ROI nominal (U/V/W) = ((R/N)^(1/n))-1, somente n>=10
+    let roiIpca;
+    if(n<10 || premAcIpca<=0) roiIpca = 0;
+    else roiIpca = Math.pow(resgIpca/premAcIpca, 1/n) - 1;
+
+    // Renda Fixa (X/Y/Z) — comparação com CDI puro
+    // X2 = D2*(1+CDI); X3 = (X2+D3)*(1+CDI); X_n = (X_{n-1} + premioMes)*(1+CDI)
+    // Z (WV10) tem regra: IF(A<=10, (Z_{n-1}+F_n)*(1+CDI), Z_{n-1}*(1+CDI))
+    // Para nosso produto:
+    let rf;
+    if(n===1) rf = premioMes * (1+cdi);
+    else {
+      // após maxPagAno, premioMes já é 0 — mas regra para WV10 explícita: depois de n=10 só capitaliza
+      const aporte = (n<=maxPagAno) ? premioMes : 0;
+      rf = (rows[idx-1].rf + aporte) * (1+cdi);
+    }
+
+    // ROI RF (AA/AB/AC) = ((X / sum(D[2..n]))^(1/n))-1
+    const sumPremNom = rows.slice(0, idx).reduce((s,r)=>s+r.premioMes, 0) + premioMes;
+    let roiRf;
+    if(sumPremNom <= 0) roiRf = 0;
+    else roiRf = Math.pow(rf/sumPremNom, 1/n) - 1;
+
+    // Alavancagem (AD/AE/AF) = CS_IPCA / Prem_AC_IPCA
+    const alav = premAcIpca>0 ? csIpca/premAcIpca : 0;
+    // Custo capital (AG/AH/AI) = Prem_AC_IPCA / CS_IPCA
+    const custo = csIpca>0 ? premAcIpca/csIpca : 0;
+    // RF IPCA=0 (AJ) = (Y_{n-1}+E_n)*(1+(CDI-IPCA)) — comparação real
+    let rfReal;
+    if(n===1) rfReal = premioMes * (1+(cdi-ipca));
+    else {
+      const aporte = (n<=maxPagAno) ? premioMes : 0;
+      rfReal = (rows[idx-1].rfReal + aporte) * (1+(cdi-ipca));
+    }
+
+    // ─── 3 colunas REAIS (modo apólice) ───
+    // REGRA DEFINITIVA:
+    //   Y1 → Y_atual   : ambas (csIpca e csReal) usam ipcaApolice → coincidem
+    //   Y_atual+1 → fim : csIpca usa ipcaInput (projeção usuário)
+    //                     csReal  usa ipcaApolice (taxa histórica da apólice continua)
+    //   → as duas divergem a partir do próximo ano após o atual
+    let csReal=null, premioReal=null, resgReal=null, rfRealApolice=null;
+    if(apolice){
+      const ipcaApol  = apolice.ipcaApolice;
+      const anoAtualN = apolice.anoAtualIdx + 1; // 1-based: Y7 se anoAtualIdx=5 (Y6=último completo)
+
+      // ─── csReal ───
+      if(n===1){
+        csReal = apolice.csEmissao;
+      } else if(n === anoAtualN && apolice.csAtual){
+        csReal = apolice.csAtual; // âncora no espelho no Y_corrente (ex: Y7)
+      } else {
+        csReal = rows[idx-1].csReal * (1 + ipcaApol); // histórico e futuro: ipcaApol
+      }
+
+      // ─── premioReal ───
+      // premioAnual_y1 já foi retrocomputado como espelho/(1+ipcaApol)^(anoAtualIdx+1)
+      if(n===1){
+        premioReal = premioAnual_y1;
+      } else if(n === anoAtualN && apolice.premioAnualAtual){
+        // Âncora no espelho no Y_corrente (Y7)
+        premioReal = (n <= maxPagAno) ? apolice.premioAnualAtual : 0;
+      } else {
+        premioReal = (n <= maxPagAno) ? rows[idx-1].premioReal * (1 + ipcaApol) : 0;
+      }
+
+      // ─── resgReal (nova coluna DB3) ───
+      // = resgate nominal (DB2) corrigido pelo IPCA DA APÓLICE em todos os anos
+      // Idêntico ao resgIpca no histórico (onde ipcaEfetivo = ipcaApol)
+      // No futuro: resgIpca usa ipca_input (ex: 5,14%) → cresce menos
+      //            resgReal usa ipcaApol (ex: 5,68%) → cresce mais → curva acima
+      // A âncora resgateAtual é apenas para o card IPCA PMBAC, não muda esta série.
+      const ipcaApol_r = apolice.ipcaApolice;
+      resgReal = (n <= 2) ? 0 : resgNom * Math.pow(1 + ipcaApol_r, n);
+
+      // ─── RF real (aportes reais) ───
+      if(n===1){
+        rfRealApolice = premioReal * (1+cdi);
+      } else {
+        const aporte = (n<=maxPagAno) ? premioReal : 0;
+        rfRealApolice = (rows[idx-1].rfRealApolice + aporte) * (1+cdi);
+      }
+    }
+
+    rows.push({
+      n, dt, idade, premioMes, premAcNom, csNom, resgNom,
+      premAcIpca, csIpca, resgIpca, roiIpca, rf, roiRf, alav, custo, rfReal,
+      csReal, premioReal, resgReal, rfRealApolice
+    });
+  }
+
+  // Pós-processamento de calibração foi removido — resgReal é calculado inline acima
+
+  // Resumo (Profile-style)
+  const r9 = rows[9-1];  // ano 10 (linha 11 da planilha = A10? Não: A1=1, então rows[9] = ano 10)
+  const r10 = rows[10-1]; // wait: rows[idx] where n=idx+1; we want Year 10 -> n=10 -> idx=9
+  // The original Profile's "Prêmio Total" -> VLOOKUP(10, ... ,8) = col H = Prêmio WL10 Acumulado nominal at A=10
+  const idxY10 = 10-1;
+  const r_y10 = rows[idxY10];
+  const r_y20 = rows[20-1];
+  const r_y30 = rows[30-1];
+
+  // Prêmio Y1 corrigido — no modo apólice usa premioReal (retrocomputado do espelho)
+  // No cenário Novo Ativo usa premAcIpca (série teórica do DB3)
+  const premioY1_IPCA = apolice ? rows[0].premioReal : rows[0].premAcIpca;
+
+  // Prêmio do último ano pagante — no modo apólice usa premioReal do ano maxPagAno
+  // No cenário Novo Ativo usa diferença de premAcIpca
+  const idxLast = maxPagAno - 1;
+  let premioYfim_IPCA;
+  if(apolice){
+    premioYfim_IPCA = rows[idxLast]?.premioReal || 0;
+  } else {
+    premioYfim_IPCA = idxLast >= 1
+      ? rows[idxLast].premAcIpca - rows[idxLast-1].premAcIpca
+      : rows[idxLast].premAcIpca;
+  }
+
+  // premioTotal: no modo apólice usar premioReal dos anos pagantes (soma)
+  // No cenário Novo Ativo: usar premAcNom do último ano pagante
+
+  return {
+    rows,
+    premioAnual: rows[0].premioMes,
+    premioY10: rows[idxY10].premAcNom - rows[idxY10-1].premAcNom, // último prêmio antes de zerar
+    premioTotal: rows[idxY10].premAcNom, // total nominal pago
+    premioTotalIPCA: rows[idxY10].premAcIpca, // total IPCA-ajustado
+    custoCapital: rows[idxY10].premAcNom / cs,
+    milestones: { y10: r_y10, y20: r_y20, y30: r_y30 },
+    premUnit, resgUnit,
+    premioY1_IPCA,
+    premioYfim_IPCA,
+    anoFimPag: maxPagAno,
+  };
+}
+
+// ═════════════════════════ STATE ═════════════════════════
+const STORAGE = 'ativo_securitario_v1';
+let ATIVOS = [];
+function loadAtivos(){
+  try { ATIVOS = JSON.parse(localStorage.getItem(STORAGE) || '[]'); }
+  catch(e){ ATIVOS = []; }
+}
+function saveAtivos(){
+  try { localStorage.setItem(STORAGE, JSON.stringify(ATIVOS)); } catch(e){}
+}
+
+// ═════════════════════════ INPUT HELPERS ═════════════════════════
+function getInputData(){
+  const nome = document.getElementById('in-nome').value.trim();
+  const dob = document.getElementById('in-dob').value;
+  const idadeRaw = document.getElementById('in-idade').value;
+  const sexo = document.getElementById('in-sexo').value;
+  const produto = document.getElementById('in-prod').value;
+  const classe = document.getElementById('in-classe').value;
+  const cs = parseFloat(document.getElementById('in-cs').value) || 0;
+  const ipcaRaw = document.getElementById('in-ipca').value;
+  const cdiRaw = document.getElementById('in-cdi').value;
+
+  let idade;
+  if(dob){
+    const dobDate = new Date(dob);
+    const today = new Date();
+    idade = (today - dobDate) / (365 * 24 * 3600 * 1000);
+  } else if(idadeRaw){
+    idade = parseFloat(idadeRaw);
+  } else {
+    idade = 40;
+  }
+  const idadeInicio = Math.round(idade);
+  const ipca = ipcaRaw === '' ? 0 : (parseFloat(ipcaRaw)/100);
+  const cdi  = cdiRaw  === '' ? 0 : (parseFloat(cdiRaw) /100);
+
+  return { nome, sexo, produto, classe, cs, ipca, cdi, idadeInicio, idadeExata: idade, dob };
+}
+
+// Update prêmio anual preview as user types
+function updatePremioPreview(){
+  const inp = getInputData();
+  const premUnit = getPremioUnitario(inp.produto, inp.classe, inp.sexo, inp.idadeInicio);
+  if(premUnit==null || !inp.cs){
+    document.getElementById('in-premio').value = '—';
+    return;
+  }
+  const pa = inp.cs * premUnit / 1000;
+  document.getElementById('in-premio').value = fmtBRLfull(pa);
+}
+['in-dob','in-idade','in-sexo','in-prod','in-classe','in-cs'].forEach(id=>{
+  document.getElementById(id).addEventListener('input', updatePremioPreview);
+  document.getElementById(id).addEventListener('change', updatePremioPreview);
+});
+
+// Auto-fill idade from dob (and vice versa)
+document.getElementById('in-dob').addEventListener('change', function(){
+  if(!this.value) return;
+  const dob = new Date(this.value);
+  const today = new Date();
+  const ageYears = (today-dob)/(365*24*3600*1000);
+  document.getElementById('in-idade').value = Math.floor(ageYears);
+});
+
+function showMsg(id, text, type){
+  const el = document.getElementById(id);
+  el.textContent = text; el.className = 'msg '+type;
+  el.style.display = 'inline-block';
+  setTimeout(()=>el.style.display='none', 3500);
+}
+
+// ═════════════════════════ RENDER REPORT ═════════════════════════
+let charts = []; // currently mounted Chart instances
+
+function destroyCharts(){
+  charts.forEach(c=>{ try{c.destroy();}catch(e){} });
+  charts = [];
+}
+
+function buildReport(input, calc, mountId){
+  const root = document.getElementById(mountId);
+  if(!root){
+    console.error('[buildReport] mountId não encontrado:', mountId);
+    return;
+  }
+  if(calc.error){
+    root.innerHTML = `<div class="warning-banner">Erro no cálculo: ${calc.error}</div>`;
+    return;
+  }
+  const r = calc.rows;
+  const m = calc.milestones;
+  if(!r || r.length === 0){
+    root.innerHTML = `<div class="warning-banner">Nenhum dado calculado. Verifique os parâmetros.</div>`;
+    return;
+  }
+
+  // ── Cores CSS — declaradas PRIMEIRO pois são usadas em todo o buildReport ──
+  const css    = getComputedStyle(document.documentElement);
+  const c1     = css.getPropertyValue('--c1').trim();
+  const c2     = css.getPropertyValue('--c2').trim();
+  const c3     = css.getPropertyValue('--c3').trim();
+  const c4     = css.getPropertyValue('--c4').trim();
+  const c5     = css.getPropertyValue('--c5').trim();
+  const muted  = css.getPropertyValue('--muted').trim();
+  const text   = css.getPropertyValue('--text').trim();
+  const surf   = css.getPropertyValue('--surface').trim();
+  const border = css.getPropertyValue('--border').trim();
+
+  // Modo apólice: detecta pelo input.apolice
+  const isApolice = !!(input.apolice && input.apolice.dataEmissao!=null && typeof input.apolice.anoAtualIdx === 'number');
+  const anoAtualIdx = isApolice ? input.apolice.anoAtualIdx : -1; // 0-based row index do "hoje"
+
+  // Top KPI cards — todos os prêmios em moeda de HOJE (corrigidos pelo IPCA)
+  const fimAno = calc.anoFimPag; // 5 para WL05, 10 para WL10/WV10
+  let html = `
+    <div class="kpi-row">
+      <div class="kpi-card">
+        <div class="lbl">Prêmio Y1 · IPCA</div>
+        <div class="val small">${fmtBRLfull(calc.premioY1_IPCA)}</div>
+        <div class="sub">parcela do ano 1 · poder de compra de hoje</div>
+      </div>
+      <div class="kpi-card purple">
+        <div class="lbl">Prêmio Y${fimAno} · IPCA</div>
+        <div class="val small">${fmtBRLfull(calc.premioYfim_IPCA)}</div>
+        <div class="sub">última parcela paga · em moeda de hoje</div>
+      </div>
+      <div class="kpi-card amber">
+        <div class="lbl">Prêmio total · IPCA</div>
+        <div class="val small">${fmtBRLfull(calc.premioTotalIPCA)}</div>
+        <div class="sub">soma das ${fimAno} parcelas em moeda de hoje</div>
+      </div>
+      <div class="kpi-card green">
+        <div class="lbl">Custo do capital</div>
+        <div class="val">${fmtPct(calc.custoCapital,2)}</div>
+        <div class="sub">prêmio nominal total / CS</div>
+      </div>
+    </div>
+  `;
+
+  // Milestone summary editáveis — usuário escolhe 3 anos para comparar
+  const renderMs = (idx, year) => {
+    const row = r[year-1];
+    if(!row) return '';
+    return `
+      <div class="sg-cell" data-ms-cell="${idx}">
+        <div class="yr">
+          Ano
+          <select class="ms-year-select" data-ms-idx="${idx}" style="background:transparent;border:1px solid var(--border);color:var(--accent);font-family:'DM Mono',monospace;font-size:11px;font-weight:600;padding:2px 6px;border-radius:5px;cursor:pointer;outline:none;letter-spacing:.5px;margin:0 2px;">
+            ${Array.from({length:60},(_,i)=>i+1).map(y=>
+              `<option value="${y}" ${y===year?'selected':''}>${y}</option>`
+            ).join('')}
+          </select>
+          · marco
+        </div>
+        <div class="row"><span class="k">Data</span><span class="v">${fmtDate(row.dt)}</span></div>
+        <div class="row"><span class="k">Idade</span><span class="v">${row.idade.toFixed(1)}</span></div>
+        <div class="row"><span class="k">CS IPCA</span><span class="v">${fmtBRLfull(row.csIpca)}</span></div>
+        <div class="row"><span class="k">Resgate IPCA</span><span class="v">${fmtBRLfull(row.resgIpca)}</span></div>
+        <div class="row"><span class="k">ROI CDI</span><span class="v">${row.roiRf>0?fmtPct(row.roiRf,2):'—'}</span></div>
+        <div class="row"><span class="k">ROI WL real</span><span class="v">${row.roiIpca>0?fmtPct(row.roiIpca,2):'—'}</span></div>
+        <div class="row"><span class="k">Alavancagem</span><span class="v">${row.alav.toFixed(2)}×</span></div>
+      </div>
+    `;
+  };
+  // Marcos default: no modo apólice usa ano_atual / fim_pagamento / Y30
+  // No cenário Novo: Y10 / Y20 / Y30
+  const ms1 = isApolice ? Math.max(1, anoAtualIdx + 1)    : 10;
+  const ms2 = isApolice ? fimAno                            : 20;
+  const ms3 = 30;
+  const msYears = [ms1, ms2, ms3]; // current state
+
+  html += `
+    <div class="section-title">Marcos do plano · escolha 3 anos para comparar</div>
+    <div class="summary-grid" id="${mountId}-ms-grid">
+      ${renderMs(0, ms1)}
+      ${renderMs(1, ms2)}
+      ${renderMs(2, ms3)}
+    </div>
+  `;
+
+  // Barra de salvar/restaurar exibição — aparece antes dos gráficos
+  html += `
+    <div class="save-view-bar" id="${mountId}-save-view-bar">
+      <span class="lbl">configuração de exibição</span>
+      <button class="btn-restore-view" id="${mountId}-btn-restore" title="Restaurar configuração salva anteriormente">↩ restaurar</button>
+      <button class="btn-save-view" id="${mountId}-btn-save-view">⤓ salvar exibição</button>
+      <span class="save-view-badge" id="${mountId}-save-badge">salvo ✓</span>
+    </div>
+  `;
+
+  // Chart 1: Profile-style — RF vs Resgate IPCA vs CS IPCA vs Prêmio IPCA Acumulado
+  const chartSubtitle = isApolice
+    ? `Histórico (linha contínua = IPCA apólice ${(input.apolice.ipcaApolice*100).toFixed(2)}%) · Projeção (tracejado = IPCA futuro)`
+    : 'Evolução em poder de compra de hoje · 60 anos';
+  html += `
+    <div class="chart-section">
+      <div class="chart-card">
+        <div class="chart-head">
+          <div class="chart-title-block">
+            <div class="chart-title">Profile · Capital, Resgate, Renda Fixa &amp; Custo</div>
+            <div class="chart-sub">${chartSubtitle}</div>
+          </div>
+          <div class="toggles" id="${mountId}-prof-tog"></div>
+        </div>
+        <div class="chart-controls" id="${mountId}-ctrl-0"></div>
+        <div class="chart-wrap tall"><canvas id="${mountId}-chart-profile"></canvas></div>
+      </div>
+    </div>
+  `;
+
+  // Chart 2: ROI comparison — WL real vs RF nominal vs RF real
+  html += `
+    <div class="chart-section">
+      <div class="chart-card">
+        <div class="chart-head">
+          <div class="chart-title-block">
+            <div class="chart-title">Retorno acumulado · ROI WL real vs CDI nominal vs CDI real</div>
+            <div class="chart-sub">A.A. composto, computado para n ≥ 10</div>
+          </div>
+          <div class="toggles" id="${mountId}-roi-tog"></div>
+        </div>
+        <div class="chart-controls" id="${mountId}-ctrl-1"></div>
+        <div class="chart-wrap"><canvas id="${mountId}-chart-roi"></canvas></div>
+      </div>
+    </div>
+  `;
+
+  // Chart 3: Alavancagem & custo em IPCA
+  html += `
+    <div class="chart-section">
+      <div class="chart-card">
+        <div class="chart-head">
+          <div class="chart-title-block">
+            <div class="chart-title">Alavancagem &amp; custo do capital ao longo do tempo</div>
+            <div class="chart-sub">Quantos reais de cobertura para cada real de prêmio · em IPCA</div>
+          </div>
+        </div>
+        <div class="chart-controls" id="${mountId}-ctrl-2"></div>
+        <div class="chart-wrap"><canvas id="${mountId}-chart-alav"></canvas></div>
+      </div>
+    </div>
+  `;
+
+  // Detail table — milestone rows highlighted from current marker selection
+  // Em modo apólice, adiciona 3 colunas extras (CS real, Prêmio real, Resgate real) e destaca linha "hoje"
+  const apolHeaders = isApolice
+    ? `<th style="color:${c1};">CS real</th><th style="color:${c4};">Prêmio real</th><th style="color:${c2};">Resgate real</th>`
+    : '';
+  html += `
+    <div class="section-title">DB3 · cálculos detalhados</div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th class="l">Ano</th><th>Data</th><th>Idade</th>
+            <th>Prêmio</th><th>Prêmio Ac.</th><th>CS</th><th>Resgate</th>
+            <th>Prêmio IPCA Ac.</th><th>CS IPCA</th><th>Resgate IPCA</th>
+            <th>RF CDI</th><th>ROI WL real</th><th>Alav.</th>
+            ${apolHeaders}
+          </tr>
+        </thead>
+        <tbody id="${mountId}-tbody">
+          ${r.map((row,i)=>{
+            const isMs = [9,19,29].includes(i); // default highlight; atualiza com marcos editáveis
+            const isToday = (i===anoAtualIdx);
+            const cls = [isMs?'milestone':'', isToday?'today':''].filter(Boolean).join(' ');
+            const apolCells = isApolice
+              ? `<td style="color:${c1};">${row.csReal!=null?fmtBRL(row.csReal):'—'}</td>
+                 <td style="color:${c4};">${row.premioReal!=null?fmtBRL(row.premioReal):'—'}</td>
+                 <td style="color:${c2};">${row.resgReal!=null?fmtBRL(row.resgReal):'—'}</td>`
+              : '';
+            return `<tr data-row-idx="${i}" class="${cls}">
+              <td class="l">${row.n}${isToday?' <span class="today-tag">hoje</span>':''}</td>
+              <td>${fmtDate(row.dt)}</td>
+              <td>${row.idade.toFixed(1)}</td>
+              <td>${fmtBRL(row.premioMes)}</td>
+              <td>${fmtBRL(row.premAcNom)}</td>
+              <td>${fmtBRL(row.csNom)}</td>
+              <td>${fmtBRL(row.resgNom)}</td>
+              <td>${fmtBRL(row.premAcIpca)}</td>
+              <td>${fmtBRL(row.csIpca)}</td>
+              <td>${fmtBRL(row.resgIpca)}</td>
+              <td>${fmtBRL(row.rf)}</td>
+              <td>${row.roiIpca>0?fmtPct(row.roiIpca,2):'—'}</td>
+              <td>${row.alav>0?row.alav.toFixed(2)+'×':'—'}</td>
+              ${apolCells}
+            </tr>`;
+          }).join('')}
+        </tbody>
+      </table>
+    </div>
+  `;
+
+  root.innerHTML = html;
+
+  // Handler: marcos editáveis. Quando usuário muda o ano em um select, recria
+  // a célula correspondente do summary-grid e atualiza linhas destacadas na tabela.
+  // msYears já foi declarado acima com defaults inteligentes (modo apólice ou novo ativo)
+  function refreshMilestoneCell(idx){
+    const year = msYears[idx];
+    const newRow = r[year-1];
+    const cell = root.querySelector(`[data-ms-cell="${idx}"]`);
+    if(!cell || !newRow) return;
+    cell.outerHTML = renderMs(idx, year);
+    // re-bind the new select
+    const sel = root.querySelector(`.ms-year-select[data-ms-idx="${idx}"]`);
+    if(sel) sel.addEventListener('change', onMsChange);
+  }
+  function refreshTableHighlights(){
+    const tbody = document.getElementById(`${mountId}-tbody`);
+    if(!tbody) return;
+    const idxs = msYears.map(y=>y-1);
+    tbody.querySelectorAll('tr').forEach(tr=>{
+      const i = parseInt(tr.dataset.rowIdx);
+      tr.classList.toggle('milestone', idxs.includes(i));
+    });
+  }
+  function onMsChange(e){
+    const idx = parseInt(e.target.dataset.msIdx);
+    const year = parseInt(e.target.value);
+    msYears[idx] = year;
+    refreshMilestoneCell(idx);
+    refreshTableHighlights();
+  }
+  root.querySelectorAll('.ms-year-select').forEach(sel=>{
+    sel.addEventListener('change', onMsChange);
+  });
+
+  // Auto-scroll da tabela até a linha "hoje" (modo apólice)
+  if(isApolice && anoAtualIdx >= 0){
+    setTimeout(()=>{
+      const todayRow = document.querySelector(`#${mountId}-tbody tr[data-row-idx="${anoAtualIdx}"]`);
+      if(todayRow){
+        todayRow.scrollIntoView({behavior:'smooth', block:'center'});
+      }
+    }, 400);
+  }
+
+  // Mount charts
+  destroyCharts();
+
+  const labels = r.map(x => String(x.dt.getFullYear()));
+  const yearMin = parseInt(labels[0]);
+  const yearMax = parseInt(labels[labels.length-1]);
+
+  // ─── Range controller: cada gráfico tem seu próprio {from, to} ───
+  // lockState=true sincroniza os 3 ao último range modificado
+  const chartRanges = [
+    {from: yearMin, to: yearMax},
+    {from: yearMin, to: yearMax},
+    {from: yearMin, to: yearMax},
+  ];
+  let lockState = false;
+  // Armazena referência aos 3 charts para o range handler
+  const chartRefs = [null, null, null];
+
+  // ─── Y-axis ranges per chart per axis ───
+  // chart 0 (Profile): único eixo "y" — valores R$
+  // chart 1 (ROI): único eixo "y" — valores em %
+  // chart 2 (Alav): dois eixos "yL" (×) e "yR" (%)
+  // null = auto-fit (Chart.js calcula); número = override do usuário
+  const yRanges = [
+    { y:  {min:null, max:null} },
+    { y:  {min:null, max:null} },
+    { yL: {min:null, max:null}, yR: {min:null, max:null} },
+  ];
+  // Schema: rótulo, formato e sufixo por axis
+  const yAxisSchemas = [
+    [ {id:'y',  label:'Y',  fmt:v=>fmtBRLcompact(v), tag:''} ],
+    [ {id:'y',  label:'Y',  fmt:v=>v.toFixed(1)+'%', tag:''} ],
+    [ {id:'yL', label:'Esq.', fmt:v=>v.toFixed(1)+'×', tag:'left'},
+      {id:'yR', label:'Dir.', fmt:v=>v.toFixed(1)+'%', tag:'right'} ],
+  ];
+
+  function buildRangeCtrl(idx){
+    const root = document.getElementById(`${mountId}-ctrl-${idx}`);
+    if(!root) return;
+    const yrs = labels.map(y => parseInt(y)); // int para casar com chartRanges
+    const r0 = chartRanges[idx];
+    const optsFrom = yrs.map(y =>
+      `<option value="${y}" ${y===r0.from?'selected':''}>${y}</option>`).join('');
+    const optsTo = yrs.map(y =>
+      `<option value="${y}" ${y===r0.to?'selected':''}>${y}</option>`).join('');
+
+    // Build Y-axis controls. Para cada axis do schema, um sub-controle.
+    const schemas = yAxisSchemas[idx];
+    const yCtrlsHtml = schemas.map(sch => {
+      const yr = yRanges[idx][sch.id];
+      const tagHtml = sch.tag ? `<span class="axis-tag ${sch.tag}">${sch.label}</span>` : '';
+      const minPh = (yr.min!=null) ? '' : 'auto';
+      const maxPh = (yr.max!=null) ? '' : 'auto';
+      return `
+        <div class="yrange-ctrl">
+          ${tagHtml}<span class="axis-tag">min</span>
+          <input type="number" step="any"
+                 data-yrng-idx="${idx}" data-yrng-axis="${sch.id}" data-yrng-key="min"
+                 placeholder="${minPh}" value="${yr.min!=null?yr.min:''}">
+          <span class="arrow">→</span>
+          <span class="axis-tag">max</span>
+          <input type="number" step="any"
+                 data-yrng-idx="${idx}" data-yrng-axis="${sch.id}" data-yrng-key="max"
+                 placeholder="${maxPh}" value="${yr.max!=null?yr.max:''}">
+          <button class="yreset-btn"
+                  data-yreset-idx="${idx}" data-yreset-axis="${sch.id}"
+                  title="Resetar eixo Y para ajuste automático">↺</button>
+        </div>
+      `;
+    }).join('');
+
+    root.innerHTML = `
+      <div class="range-ctrl">
+        <span class="lbl-tiny">de</span>
+        <select data-rng-idx="${idx}" data-rng-key="from">${optsFrom}</select>
+        <span class="arrow">→</span>
+        <span class="lbl-tiny">até</span>
+        <select data-rng-idx="${idx}" data-rng-key="to">${optsTo}</select>
+      </div>
+      <button class="lock-btn ${lockState?'on':''}" data-lock-idx="${idx}"
+              title="${lockState?'Cadeado fechado · todos os 3 gráficos sincronizados no eixo X':'Cadeado aberto · cada gráfico com seu range no X'}">
+        ${lockState?'🔒':'🔓'}
+      </button>
+      <span style="font-size:9px;color:var(--muted);letter-spacing:.5px;">
+        X · ${lockState?'sincronizado':'livre'}
+      </span>
+      ${yCtrlsHtml}
+    `;
+    // re-bind X controls
+    root.querySelectorAll('select[data-rng-idx]').forEach(s =>
+      s.addEventListener('change', onRangeChange));
+    const lk = root.querySelector('.lock-btn');
+    if(lk) lk.addEventListener('click', onLockToggle);
+    // re-bind Y controls
+    root.querySelectorAll('input[data-yrng-idx]').forEach(inp =>
+      inp.addEventListener('change', onYRangeChange));
+    root.querySelectorAll('button[data-yreset-idx]').forEach(btn =>
+      btn.addEventListener('click', onYReset));
+  }
+
+  function applyRangeToChart(idx){
+    const ch = chartRefs[idx];
+    if(!ch) return;
+    const {from, to} = chartRanges[idx];
+    // garantir from <= to
+    const lo = Math.min(from, to), hi = Math.max(from, to);
+    ch.options.scales.x.min = String(lo);
+    ch.options.scales.x.max = String(hi);
+    // Aplica yRanges (overrides) ou deixa Chart.js calcular (auto-fit)
+    const schemas = yAxisSchemas[idx];
+    schemas.forEach(sch => {
+      const yr = yRanges[idx][sch.id];
+      const sc = ch.options.scales[sch.id];
+      if(!sc) return;
+      if(yr.min!=null) sc.min = yr.min; else delete sc.min;
+      if(yr.max!=null) sc.max = yr.max; else delete sc.max;
+    });
+    ch.update('none');
+  }
+
+  function onYRangeChange(e){
+    const idx = parseInt(e.target.dataset.yrngIdx);
+    const axis = e.target.dataset.yrngAxis;
+    const key  = e.target.dataset.yrngKey;
+    const raw  = e.target.value.trim();
+    yRanges[idx][axis][key] = (raw === '') ? null : parseFloat(raw);
+    // Validação suave: se min > max, troca
+    const yr = yRanges[idx][axis];
+    if(yr.min!=null && yr.max!=null && yr.min > yr.max){
+      const tmp = yr.min; yr.min = yr.max; yr.max = tmp;
+      buildRangeCtrl(idx); // refletir swap nos inputs
+    }
+    applyRangeToChart(idx);
+  }
+
+  function onYReset(e){
+    const idx  = parseInt(e.currentTarget.dataset.yresetIdx);
+    const axis = e.currentTarget.dataset.yresetAxis;
+    yRanges[idx][axis] = {min:null, max:null};
+    buildRangeCtrl(idx);     // limpa inputs (mostra placeholder "auto")
+    applyRangeToChart(idx);  // remove min/max do chart -> auto-fit
+  }
+
+  function onRangeChange(e){
+    const idx = parseInt(e.target.dataset.rngIdx);
+    const key = e.target.dataset.rngKey;
+    const val = parseInt(e.target.value);
+    chartRanges[idx][key] = val;
+
+    // se from > to, ajusta o outro extremo para igualar
+    if(chartRanges[idx].from > chartRanges[idx].to){
+      if(key === 'from') chartRanges[idx].to = val;
+      else chartRanges[idx].from = val;
+    }
+
+    if(lockState){
+      // propaga este range para os outros 2
+      for(let i=0; i<3; i++){
+        if(i===idx) continue;
+        chartRanges[i] = {...chartRanges[idx]};
+      }
+      // re-renderiza os 3 controles para refletir o estado novo
+      [0,1,2].forEach(i => { buildRangeCtrl(i); applyRangeToChart(i); });
+    } else {
+      // re-renderiza apenas este controle para refletir ajuste from/to
+      buildRangeCtrl(idx);
+      applyRangeToChart(idx);
+    }
+  }
+
+  function onLockToggle(e){
+    lockState = !lockState;
+    if(lockState){
+      // Ao travar: pega o range do gráfico que foi clicado e aplica nos outros
+      const sourceIdx = parseInt(e.currentTarget.dataset.lockIdx);
+      const src = chartRanges[sourceIdx];
+      for(let i=0; i<3; i++){
+        chartRanges[i] = {...src};
+      }
+    }
+    [0,1,2].forEach(i => { buildRangeCtrl(i); applyRangeToChart(i); });
+  }
+
+  // Helper: shared scale config for all 3 charts (category axis with min/max)
+  function xScaleCfg(){
+    return {
+      type:'category',
+      ticks:{color:muted, font:{size:10, family:'DM Mono'}, maxTicksLimit:14},
+      grid:{color:border}
+    };
+  }
+
+  // ─── Plugin: marca o "ano atual" com linha vertical (modo apólice) ───
+  const todayLinePlugin = {
+    id: 'todayLine',
+    afterDatasetsDraw(chart){
+      if(!isApolice || anoAtualIdx<0) return;
+      const xScale = chart.scales.x;
+      const yScale = chart.scales.y || chart.scales.yL;
+      if(!xScale || !yScale) return;
+      // Pega a label do ano atual (string)
+      const lbl = labels[anoAtualIdx];
+      if(lbl==null) return;
+      const x = xScale.getPixelForValue(lbl);
+      if(isNaN(x) || x < xScale.left || x > xScale.right) return;
+      const ctx = chart.ctx;
+      const yTop = chart.chartArea.top;
+      const yBot = chart.chartArea.bottom;
+      ctx.save();
+      ctx.strokeStyle = c5;
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4,4]);
+      ctx.globalAlpha = 0.85;
+      ctx.beginPath();
+      ctx.moveTo(x, yTop);
+      ctx.lineTo(x, yBot);
+      ctx.stroke();
+      // Label "hoje" no topo
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = c5;
+      ctx.font = '500 10px "DM Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.fillText('hoje', x, yTop + 4);
+      ctx.restore();
+    }
+  };
+
+  // Profile chart — séries dinâmicas conforme modo (cenário Novo vs Apólice)
+  const profSeries = [
+    {key:'csIpca',     label: isApolice ? 'CS IPCA (proj. teórico)' : 'CS IPCA',
+                       color:c1, dash:[],    fill:false, w:2},
+    {key:'resgIpca',   label: isApolice ? 'Resgate IPCA (proj. teórico)' : 'Resgate IPCA',
+                       color:c2, dash:[],    fill:false, w:2},
+    // RF CDI: modo Novo Ativo usa prêmio nominal fixo; modo Apólice usa prêmios reais crescentes
+    // No modo apólice esta entrada é substituída pela rfRealApolice (adicionada abaixo)
+    ...(isApolice ? [] : [{key:'rf', label:'RF CDI', color:c3, dash:[6,3], fill:false, w:2}]),
+    {key:'premAcIpca', label:'Prêmio IPCA Ac.',
+                       color:c4, dash:[3,3], fill:false, w:2},
+  ];
+  if(isApolice){
+    profSeries.push(
+      // CS real: cor c5 (purple) para distinguir do CS IPCA (c1 azul/teal)
+      {key:'csReal',        label:'CS real (apólice)',      color:c5, dash:[4,2], fill:false, w:2.5},
+      // Resgate real: âmbar/laranja para distinguir do Resgate IPCA (c2 verde)
+      {key:'resgReal',      label:'Resgate real (apólice)', color:c3, dash:[4,2], fill:false, w:2.5},
+      // RF CDI com aportes reais
+      {key:'rfRealApolice', label:'RF CDI',                 color:'#e67e22', dash:[6,3], fill:false, w:2},
+    );
+  }
+
+  const profActive = profSeries.map(()=>true);
+  const togRoot1 = document.getElementById(`${mountId}-prof-tog`);
+  profSeries.forEach((s,i)=>{
+    const el = document.createElement('div');
+    el.className = 'tog';
+    el.style.borderColor = s.color;
+    el.innerHTML = `<span class="dash" style="background:${s.color};"></span><span style="color:${s.color};">${s.label}</span>`;
+    el.onclick = ()=>{
+      profActive[i] = !profActive[i];
+      el.classList.toggle('off', !profActive[i]);
+      profChart.data.datasets[i].hidden = !profActive[i];
+      profChart.update();
+    };
+    togRoot1.appendChild(el);
+  });
+
+  const profChart = new Chart(document.getElementById(`${mountId}-chart-profile`), {
+    type:'line',
+    plugins: [todayLinePlugin],
+    data:{
+      labels,
+      datasets: profSeries.map(s=>({
+        label:s.label, data: r.map(x=>x[s.key]),
+        borderColor:s.color, backgroundColor:s.color+'18',
+        borderWidth: s.w || 2, borderDash:s.dash, tension:0.32,
+        pointRadius:0, pointHoverRadius:4, fill:false,
+      }))
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      interaction:{mode:'index', intersect:false},
+      plugins:{
+        legend:{display:false},
+        tooltip:{
+          backgroundColor:surf, titleColor:muted, bodyColor:text,
+          borderColor:border, borderWidth:1, padding:12,
+          callbacks:{
+            title: items=> 'Ano '+(r[items[0].dataIndex].n)+' · '+items[0].label,
+            label: ctx=> ` ${ctx.dataset.label}: ${fmtBRLfull(ctx.parsed.y)}`,
+          }
+        }
+      },
+      scales:{
+        x: xScaleCfg(),
+        y:{ticks:{color:muted, font:{size:10, family:'DM Mono'}, callback:v=>fmtBRLcompact(v)}, grid:{color:border}}
+      }
+    }
+  });
+  charts.push(profChart);
+  chartRefs[0] = profChart;
+
+  // ROI chart
+  const roiSeries = [
+    {key:'roiIpca', label:'ROI WL real (a.a.)',  color:c2, dash:[]},
+    {key:'roiRf',   label:'ROI CDI nominal',     color:c3, dash:[6,3]},
+  ];
+  const roiActive = [true,true];
+  const togRoot2 = document.getElementById(`${mountId}-roi-tog`);
+  roiSeries.forEach((s,i)=>{
+    const el = document.createElement('div');
+    el.className='tog';
+    el.style.borderColor = s.color;
+    el.innerHTML = `<span class="dash" style="background:${s.color};"></span><span style="color:${s.color};">${s.label}</span>`;
+    el.onclick=()=>{
+      roiActive[i]=!roiActive[i];
+      el.classList.toggle('off', !roiActive[i]);
+      roiChart.data.datasets[i].hidden = !roiActive[i];
+      roiChart.update();
+    };
+    togRoot2.appendChild(el);
+  });
+
+  const roiChart = new Chart(document.getElementById(`${mountId}-chart-roi`),{
+    type:'line',
+    plugins: [todayLinePlugin],
+    data:{
+      labels,
+      datasets: roiSeries.map(s=>({
+        label:s.label, data: r.map(x=> x[s.key]*100),
+        borderColor:s.color, backgroundColor:s.color+'18',
+        borderWidth:2.2, borderDash:s.dash, tension:0.3,
+        pointRadius:0, pointHoverRadius:4, fill:false,
+      }))
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      interaction:{mode:'index', intersect:false},
+      plugins:{
+        legend:{display:false},
+        tooltip:{
+          backgroundColor:surf, titleColor:muted, bodyColor:text,
+          borderColor:border, borderWidth:1, padding:12,
+          callbacks:{
+            title: items=> 'Ano '+(r[items[0].dataIndex].n),
+            label: ctx=> ` ${ctx.dataset.label}: ${ctx.parsed.y.toFixed(2).replace('.',',')}%`,
+          }
+        }
+      },
+      scales:{
+        x: xScaleCfg(),
+        y:{ticks:{color:muted, font:{size:10, family:'DM Mono'}, callback:v=>v.toFixed(1)+'%'}, grid:{color:border}}
+      }
+    }
+  });
+  charts.push(roiChart);
+  chartRefs[1] = roiChart;
+
+  // Alav + custo chart (dual axis)
+  const alavChart = new Chart(document.getElementById(`${mountId}-chart-alav`),{
+    type:'line',
+    plugins: [todayLinePlugin],
+    data:{
+      labels,
+      datasets:[
+        {
+          label:'Alavancagem (CS/Prêmio)', yAxisID:'yL',
+          data: r.map(x=>x.alav),
+          borderColor:c1, backgroundColor:c1+'1A',
+          borderWidth:2, tension:0.32, pointRadius:0, pointHoverRadius:4, fill:true,
+        },
+        {
+          label:'Custo do capital (Prêmio/CS)', yAxisID:'yR',
+          data: r.map(x=>x.custo*100),
+          borderColor:c4, backgroundColor:c4+'15',
+          borderWidth:2, borderDash:[5,3], tension:0.32, pointRadius:0, pointHoverRadius:4, fill:false,
+        },
+      ]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      interaction:{mode:'index', intersect:false},
+      plugins:{
+        legend:{display:true,labels:{color:muted, font:{size:10, family:'DM Mono'}, boxWidth:18, padding:14}},
+        tooltip:{
+          backgroundColor:surf, titleColor:muted, bodyColor:text,
+          borderColor:border, borderWidth:1, padding:12,
+          callbacks:{
+            title: items=> 'Ano '+(r[items[0].dataIndex].n),
+            label: ctx=>{
+              if(ctx.datasetIndex===0) return ` Alav.: ${ctx.parsed.y.toFixed(2)}×`;
+              return ` Custo: ${ctx.parsed.y.toFixed(2)}%`;
+            }
+          }
+        }
+      },
+      scales:{
+        x: xScaleCfg(),
+        yL:{type:'linear',position:'left',
+            title:{display:true,text:'Alavancagem (×)',color:c1,font:{size:10}},
+            ticks:{color:c1, font:{size:10, family:'DM Mono'}, callback:v=>v.toFixed(1)+'×'},
+            grid:{color:border}},
+        yR:{type:'linear',position:'right',
+            title:{display:true,text:'Custo (%)',color:c4,font:{size:10}},
+            ticks:{color:c4, font:{size:10, family:'DM Mono'}, callback:v=>v.toFixed(1)+'%'},
+            grid:{drawOnChartArea:false}}
+      }
+    }
+  });
+  charts.push(alavChart);
+  chartRefs[2] = alavChart;
+
+  // Build range controls (after charts are mounted so applyRangeToChart funciona)
+  [0,1,2].forEach(i => buildRangeCtrl(i));
+
+  // ─── Salvar / Restaurar Exibição ───────────────────────────────────────────
+  // Chave única por mountId para distinguir Novo Ativo vs Acompanhar
+  const VKEY = 'display_prefs_' + mountId.replace(/[^a-z0-9]/gi,'_');
+
+  // Coleta o estado atual de todos os controles de exibição
+  function collectViewState(){
+    return {
+      chartRanges: chartRanges.map(r => ({...r})),
+      yRanges: yRanges.map(axMap =>
+        Object.fromEntries(Object.entries(axMap).map(([k,v]) => [k, {...v}]))
+      ),
+      lockState,
+      msYears: [...msYears],
+      profActive: profActive.map(v=>v),
+      roiActive:  roiActive.map(v=>v),
+    };
+  }
+
+  // Aplica um estado salvo aos controles e gráficos
+  function applyViewState(s){
+    if(!s) return;
+    // Ranges X
+    if(s.chartRanges) s.chartRanges.forEach((r,i) => { chartRanges[i] = {...r}; });
+    // Ranges Y
+    if(s.yRanges) s.yRanges.forEach((axMap,i) => {
+      Object.entries(axMap).forEach(([k,v]) => {
+        if(yRanges[i][k]) yRanges[i][k] = {...v};
+      });
+    });
+    // Lock
+    if(typeof s.lockState === 'boolean') lockState = s.lockState;
+    // Marcos
+    if(s.msYears && s.msYears.length === 3){
+      s.msYears.forEach((y,i) => {
+        msYears[i] = y;
+        refreshMilestoneCell(i);
+      });
+      refreshTableHighlights();
+    }
+    // Series visibility (Profile)
+    if(s.profActive && profChart){
+      s.profActive.forEach((v,i) => {
+        profActive[i] = v;
+        if(profChart.data.datasets[i]) profChart.data.datasets[i].hidden = !v;
+        const tog = document.querySelectorAll(`#${mountId}-prof-tog .tog`)[i];
+        if(tog) tog.classList.toggle('off', !v);
+      });
+      profChart.update();
+    }
+    // Series visibility (ROI)
+    if(s.roiActive && roiChart){
+      s.roiActive.forEach((v,i) => {
+        roiActive[i] = v;
+        if(roiChart.data.datasets[i]) roiChart.data.datasets[i].hidden = !v;
+        const tog = document.querySelectorAll(`#${mountId}-roi-tog .tog`)[i];
+        if(tog) tog.classList.toggle('off', !v);
+      });
+      roiChart.update();
+    }
+    // Rebuild range controls para refletir os novos valores
+    [0,1,2].forEach(i => { buildRangeCtrl(i); applyRangeToChart(i); });
+  }
+
+  // Botão Salvar
+  const btnSave = document.getElementById(`${mountId}-btn-save-view`);
+  const badge   = document.getElementById(`${mountId}-save-badge`);
+  if(btnSave){
+    btnSave.addEventListener('click', ()=>{
+      try {
+        localStorage.setItem(VKEY, JSON.stringify(collectViewState()));
+        badge.classList.add('show');
+        setTimeout(()=> badge.classList.remove('show'), 2000);
+      } catch(e){ console.warn('Erro ao salvar exibição:', e); }
+    });
+  }
+
+  // Botão Restaurar
+  const btnRestore = document.getElementById(`${mountId}-btn-restore`);
+  if(btnRestore){
+    // Se não há estado salvo, desabilita visualmente
+    const hasSaved = !!localStorage.getItem(VKEY);
+    if(!hasSaved){
+      btnRestore.style.opacity = '0.35';
+      btnRestore.style.cursor  = 'not-allowed';
+      btnRestore.title = 'Nenhuma exibição salva ainda';
+    }
+    btnRestore.addEventListener('click', ()=>{
+      try {
+        const raw = localStorage.getItem(VKEY);
+        if(!raw){ return; }
+        applyViewState(JSON.parse(raw));
+        badge.textContent = 'restaurado ✓';
+        badge.classList.add('show');
+        setTimeout(()=>{ badge.classList.remove('show'); badge.textContent = 'salvo ✓'; }, 2000);
+      } catch(e){ console.warn('Erro ao restaurar exibição:', e); }
+    });
+  }
+
+  // Auto-restaurar na abertura se houver estado salvo
+  {
+    const raw = localStorage.getItem(VKEY);
+    if(raw){
+      try { applyViewState(JSON.parse(raw)); } catch(e){}
+    }
+  }
+}
+
+// ═════════════════════════ ACTIONS: NOVO ═════════════════════════
+function calcular(){
+  const inp = getInputData();
+  if(!inp.cs || inp.cs<=0){ showMsg('msg-novo','Capital Segurado inválido','err'); return; }
+  if(!inp.idadeInicio || inp.idadeInicio<14 || inp.idadeInicio>70){
+    showMsg('msg-novo','Idade fora do intervalo (14‑70)','err'); return;
+  }
+
+  // Warn if data unavailable for product/sex/age combo
+  const resgUnit = getResgateUnitario(inp.produto, inp.classe, inp.sexo, inp.idadeInicio);
+  const premUnit = getPremioUnitario(inp.produto, inp.classe, inp.sexo, inp.idadeInicio);
+  let warning = '';
+  if(!resgUnit){
+    showMsg('msg-novo',`Sem dados de resgate para ${inp.produto}/${inp.sexo}/idade ${inp.idadeInicio}`,'err');
+    return;
+  }
+  if(premUnit==null){
+    showMsg('msg-novo',`Sem dados de prêmio para ${inp.produto}/${inp.sexo}/idade ${inp.idadeInicio}`,'err');
+    return;
+  }
+
+  // Check if exact combo exists in DB2 (or are we falling back)
+  const db2Direct = (DB2[inp.classe]?.[inp.produto]?.[inp.sexo]?.[String(inp.idadeInicio)]);
+  if(!db2Direct){
+    const ages = Object.keys(DB2[inp.classe]?.[inp.produto]?.[inp.sexo] || {}).map(Number);
+    const closest = ages.sort((a,b)=>Math.abs(a-inp.idadeInicio)-Math.abs(b-inp.idadeInicio))[0];
+    warning = `<div class="warning-banner">⚠ <strong>Tabela de resgate</strong> não tem entrada exata para idade ${inp.idadeInicio} em ${inp.produto}/${inp.sexo}. Usando o perfil mais próximo: <strong>idade ${closest}</strong>. Ao expandir DB2, esta lâmina será recalculada com precisão.</div>`;
+  }
+
+  const calc = calcularDB3(inp);
+  if(calc.error){ showMsg('msg-novo', calc.error,'err'); return; }
+
+  document.getElementById('report-area').innerHTML = warning + '<div id="report-mount"></div>';
+  buildReport(inp, calc, 'report-mount');
+  showMsg('msg-novo','Lâmina calculada ✓','ok');
+}
+
+function salvarComoAtivo(){
+  const inp = getInputData();
+  if(!inp.nome){ showMsg('msg-novo','Informe um nome para salvar como ativo','err'); return; }
+  if(!inp.cs){ showMsg('msg-novo','Preencha o capital segurado','err'); return; }
+
+  const ativo = {
+    id: 'atv_'+Date.now(),
+    nome: inp.nome,
+    sexo: inp.sexo,
+    produto: inp.produto,
+    classe: inp.classe,
+    cs: inp.cs,
+    ipca: inp.ipca,
+    cdi: inp.cdi,
+    idadeInicio: inp.idadeInicio,
+    dob: inp.dob,
+    criadoEm: new Date().toISOString(),
+    lancamentos: [], // espaço reservado para crescimento futuro
+  };
+  ATIVOS.push(ativo);
+  saveAtivos();
+  showMsg('msg-novo',`✓ "${inp.nome}" salvo · veja em Acompanhar Ativo`,'ok');
+}
+
+// ═════════════════════════ ACOMPANHAR ═════════════════════════
+let currentAtivoId = null;
+let pendingImport = null; // payload temporário durante o fluxo de import
+
+// ─── PDF parser ─── client-side via PDF.js
+async function parsePdfFile(file){
+  if(!window.pdfjsLib){
+    throw new Error('PDF.js não carregou. Verifique sua conexão e recarregue a página.');
+  }
+  const buf = await file.arrayBuffer();
+  const pdf = await window.pdfjsLib.getDocument({data: buf}).promise;
+
+  // Coletar todos os items de texto (página 1 e 2)
+  let allItems = [];
+  for(let p = 1; p <= Math.min(pdf.numPages, 2); p++){
+    const page  = await pdf.getPage(p);
+    const cont  = await page.getTextContent();
+    cont.items.forEach(it => {
+      if(it.str && it.str.trim())
+        allItems.push({ str: it.str, x: it.transform[4], y: it.transform[5], page: p });
+    });
+  }
+
+  // ── Estratégia 1: agrupar por Y com tolerância de 4px (simula layout)
+  const buildTextByY = (items, tol=4) => {
+    const lineMap = new Map();
+    items.forEach(it => {
+      const yr = Math.round(it.y / tol) * tol;
+      if(!lineMap.has(yr)) lineMap.set(yr, []);
+      lineMap.get(yr).push(it);
+    });
+    return [...lineMap.keys()]
+      .sort((a,b) => b - a) // Y decrescente = cima pra baixo
+      .map(yr => lineMap.get(yr).sort((a,b) => a.x - b.x).map(i => i.str).join(' '))
+      .join('\n');
+  };
+
+  // ── Estratégia 2: fluxo puro (ordem dos items sem agrupar por Y)
+  const buildTextFlow = (items) => items.map(i => i.str).join(' ');
+
+  // ── Estratégia 3: concatenar todos com newlines nos itens que terminam em ':'
+  const buildTextLabeled = (items) => {
+    let out = '';
+    items.forEach((it, i) => {
+      out += it.str;
+      // Após labels chave, adicionar newline para separar do próximo
+      if(it.str.endsWith(':') || it.str.match(/\d{2}\/\d{2}\/\d{4}$/)) out += '\n';
+      else out += ' ';
+    });
+    return out;
+  };
+
+  const textByY    = buildTextByY(allItems, 4);
+  const textFlow   = buildTextFlow(allItems);
+  const textLabeled= buildTextLabeled(allItems);
+
+  console.log('[PDF parser] Items total:', allItems.length);
+  console.log('[PDF parser] textByY (primeiros 800):\n', textByY.slice(0,800));
+  console.log('[PDF parser] textFlow (primeiros 800):\n', textFlow.slice(0,800));
+
+  // Tentar extrair com cada estratégia e usar a que retornar mais campos
+  const r1 = extractEspelhoFields(textByY);
+  const r2 = extractEspelhoFields(textFlow);
+  const r3 = extractEspelhoFields(textLabeled);
+
+  // Score: contar campos encontrados
+  const score = r => ['apolice','nome','cpf','dataNascimento','dataEmissao','sexo',
+                       'produto','csAtual','premioBruto'].filter(k => r[k]!=null).length;
+  const best = [r1,r2,r3].reduce((a,b) => score(a)>=score(b)?a:b);
+
+  // Mesclar: para cada campo, usar o melhor resultado disponível
+  const merged = {...best};
+  ;[r1,r2,r3].forEach(r => {
+    Object.keys(r).forEach(k => {
+      if(k==='errors'||k==='ok'||k==='raw') return;
+      if(merged[k]==null && r[k]!=null) merged[k]=r[k];
+    });
+  });
+  // Recalcular erros após merge
+  merged.errors = [];
+  if(!merged.apolice)       merged.errors.push('Número da apólice não encontrado');
+  if(!merged.nome)          merged.errors.push('Nome do segurado não encontrado');
+  // CPF: não bloqueia o import (usuário pode digitar manualmente no campo abaixo)
+  if(!merged.cpf)           merged.errors.push('CPF não encontrado — informe manualmente no campo abaixo');
+  if(!merged.dataEmissao)   merged.errors.push('Data de emissão não encontrada');
+  if(!merged.dataNascimento)merged.errors.push('Data de nascimento não encontrada');
+  if(!merged.produto)       merged.errors.push('Produto WL/WV não detectado');
+  if(merged.csAtual==null)  merged.errors.push('Valor Segurado não capturado');
+  if(merged.premioBruto==null) merged.errors.push('Prêmio Líquido não capturado');
+  merged.ok = merged.errors.length===0;
+  merged.raw = textByY;
+
+  console.log('[PDF parser] Resultado merged:', merged);
+  return merged;
+}
+
+function extractEspelhoFields(txt){
+  const out = {raw: txt, ok: false, errors: []};
+
+  // Helper: tenta múltiplos padrões e retorna o primeiro match
+  const tryGrab = (...patterns) => {
+    for(const pat of patterns){
+      const m = txt.match(pat);
+      if(m) return m[1].trim();
+    }
+    return null;
+  };
+
+  // ── Apólice ──
+  // "Apólice: 001065651" — pode ter espaços extras entre : e número
+  out.apolice = tryGrab(
+    /Ap[óo]lice:\s*(\d{4,})/,
+    /Ap.lice[:\s]+(\d{6,})/i
+  );
+
+  // ── Nome ──
+  // O PDF coloca "Segurado: NOME COMPLETO CPF: 120..." na mesma linha visual.
+  // Solução definitiva: capturar tudo entre "Segurado:" e "CPF:" (com dois-pontos).
+  // Isso é robusto porque "CPF:" (com :) é um label, nunca parte de um nome.
+  {
+    // Tentativa 1: captura até "CPF:" — robusto para qualquer espaçamento
+    let m = txt.match(/Segurado:\s+([\s\S]+?)\s+CPF:/i);
+    if(m){
+      out.nome = m[1].replace(/\s+/g,' ').trim();
+    }
+    // Tentativa 2: captura até quebra de linha
+    if(!out.nome){
+      m = txt.match(/Segurado:\s+([^\n\r]+)/i);
+      if(m){
+        let raw = m[1]
+          .replace(/\s+CPF[:\s].*$/i, '')  // remover a partir de "CPF" seguido de : ou espaço
+          .replace(/\s{2,}.*$/, '')          // cortar na segunda coluna
+          .trim();
+        if(/[A-ZÀÁÂÃÇÉÊÍÓÔÕÚÜ]{2,}/.test(raw)) out.nome = raw.replace(/\s+/g,' ');
+      }
+    }
+    // Tentativa 3: extrair só sequências de palavras maiúsculas após Segurado:
+    if(!out.nome){
+      m = txt.match(/Segurado[:\s]+([A-ZÀÁÂÃÇÉÊÍÓÔÕÚÜ]{2,}(?:\s+[A-ZÀÁÂÃÇÉÊÍÓÔÕÚÜ]{2,}){1,6})/);
+      if(m) out.nome = m[1].replace(/\s+/g,' ').trim();
+    }
+    // Limpar: remover palavras que são siglas/labels no final (CPF, IOF, etc.)
+    if(out.nome){
+      out.nome = out.nome.replace(/\s+(?:CPF|IOF|RG|DOC|CNPJ|CEP)\s*$/, '').trim();
+    }
+  }
+
+  // ── CPF ──
+  // Formatos no PDF da Prudential: "120616556-10" (sem pontos) ou "120.616.556-10"
+  // O "CPF / CNPJ:" do responsável deve ser ignorado.
+  // Estratégia: buscar TODAS as ocorrências de CPF e pegar a que não vem seguida de "/"
+  {
+    // Padrão abrangente: 9-11 dígitos com separadores opcionais + 2 dígitos finais
+    const cpfRe = /\bCPF:\s*([\d]{3}\.?[\d]{3}\.?[\d]{3}[-]?[\d]{2})/gi;
+    let match, found = null;
+    while((match = cpfRe.exec(txt)) !== null){
+      // Verificar que não é "CPF / CNPJ" (olhar alguns chars antes do match)
+      const before10 = txt.slice(Math.max(0, match.index-2), match.index+4);
+      if(before10.includes('/')) continue;
+      // Verificar que após "CPF:" não vem "/"
+      const afterColon = txt.slice(match.index + match[0].indexOf(':') + 1, match.index + match[0].indexOf(':') + 5).trim();
+      if(afterColon.startsWith('/')) continue;
+      found = match[1].replace(/\D/g,'');
+      if(found.length === 11) break; // CPF tem exatamente 11 dígitos
+    }
+    out.cpf = found;
+  }
+
+  // ── Data de Nascimento ──
+  out.dataNascimento = tryGrab(
+    /Data de Nascimento:\s*(\d{2}\/\d{2}\/\d{4})/,
+    /Nascimento[:\s]+(\d{2}\/\d{2}\/\d{4})/i
+  );
+
+  // ── Data de Emissão ──
+  out.dataEmissao = tryGrab(
+    /Data da Emiss[ãa]o:\s*(\d{2}\/\d{2}\/\d{4})/,
+    /Emiss[ãa]o[:\s]+(\d{2}\/\d{2}\/\d{4})/i
+  );
+
+  // ── Sexo ──
+  {
+    const raw = tryGrab(
+      /\bSexo:\s*(Masculino|Feminino)/,
+      /\bSexo[:\s]+(Masculino|Feminino)/i
+    );
+    out.sexo = raw==='Feminino' ? 'F' : (raw==='Masculino' ? 'M' : null);
+    // Fallback: "Masculino" ou "Feminino" em qualquer lugar (antes de "Responsável")
+    if(!out.sexo){
+      const beforeResp = txt.split(/Dados do Respons/i)[0] || txt;
+      if(/\bMasculino\b/i.test(beforeResp)) out.sexo = 'M';
+      else if(/\bFeminino\b/i.test(beforeResp)) out.sexo = 'F';
+    }
+  }
+
+  // ── Idade na Emissão ──
+  // Preferência: campo direto do PDF. Fallback: calcular com DOB + Data Emissão.
+  {
+    const ide = tryGrab(
+      /Idade na Emiss[ãa]o:\s*(\d+)/,
+      /Idade[:\s]+(\d{1,2})(?:\s|$)/i
+    );
+    out.idadeEmissao = ide ? parseInt(ide) : null;
+
+    // Calcular se não encontrado (ou sempre verificar consistência)
+    if(out.idadeEmissao == null && out.dataNascimento && out.dataEmissao){
+      const parseBR = s => { const [d,m,y]=s.split('/'); return new Date(+y,+m-1,+d); };
+      const dob  = parseBR(out.dataNascimento);
+      const emis = parseBR(out.dataEmissao);
+      let age = emis.getFullYear() - dob.getFullYear();
+      const mDiff = emis.getMonth() - dob.getMonth();
+      if(mDiff < 0 || (mDiff===0 && emis.getDate() < dob.getDate())) age--;
+      out.idadeEmissao = Math.max(0, age);
+    }
+  }
+
+  // ── Periodicidade ──
+  {
+    const per = tryGrab(/Periodicidade Pagto\.?:\s*(Mensal|Anual)/i, /Periodicidade[:\s]+(Mensal|Anual)/i);
+    out.periodicidade = per ? per.toLowerCase() : 'mensal';
+  }
+
+  // ── Produto + CS + Prêmio ──
+  // Estratégia posicional: encontra WL10/WL05/WV10, depois coleta números BRL
+  // CS = primeiro >= 10.000; Prêmio = próximo entre 1 e 4.999
+  {
+    const brl = s => parseFloat(s.replace(/\./g,'').replace(',','.'));
+    const prodM = txt.match(/\b(WL05|WL10|WV10)[A-Z]?\b/i);
+    if(prodM){
+      out.produto = prodM[1].toUpperCase();
+      const after = txt.slice(prodM.index);
+      const nums = [...after.matchAll(/\d{1,3}(?:\.\d{3})*,\d{2}/g)].map(m=>({s:m[0], v:brl(m[0])}));
+      let csIdx = -1;
+      for(let i=0; i<nums.length; i++){
+        if(nums[i].v >= 10000){ out.csAtual = nums[i].v; csIdx=i; break; }
+      }
+      if(csIdx>=0){
+        for(let i=csIdx+1; i<nums.length; i++){
+          if(nums[i].v > 1 && nums[i].v < 5000){ out.premioBruto = nums[i].v; break; }
+        }
+      }
+    }
+  }
+
+  // ── Validação ──
+  if(!out.apolice)       out.errors.push('Número da apólice não encontrado');
+  if(!out.nome)          out.errors.push('Nome do segurado não encontrado');
+  if(!out.cpf)           out.errors.push('CPF não encontrado');
+  if(!out.dataEmissao)   out.errors.push('Data de emissão não encontrada');
+  if(!out.dataNascimento)out.errors.push('Data de nascimento não encontrada');
+  if(!out.produto)       out.errors.push('Produto WL/WV não detectado');
+  if(out.csAtual==null)  out.errors.push('Valor Segurado não capturado');
+  if(out.premioBruto==null) out.errors.push('Prêmio Líquido não capturado');
+
+  out.ok = out.errors.length===0;
+  return out;
+}
+
+function parseBRLNum(s){
+  if(typeof s !== 'string') return null;
+  // "115.529,16" -> 115529.16
+  const cleaned = s.replace(/\./g,'').replace(',','.');
+  const v = parseFloat(cleaned);
+  return isNaN(v) ? null : v;
+}
+
+function parseBRDate(s){
+  // "20/04/2020" -> Date
+  if(!s) return null;
+  const m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if(!m) return null;
+  return new Date(+m[3], +m[2]-1, +m[1]);
+}
+
+function fmtCPF(d){
+  // d = string só dígitos
+  if(!d || d.length<11) return d;
+  return `${d.slice(0,3)}.${d.slice(3,6)}.${d.slice(6,9)}-${d.slice(9,11)}`;
+}
+
+// Converte prêmio líquido bruto (do espelho) em prêmio ANUAL com IOF embutido
+// Fórmulas (corrigidas conforme regra do produto):
+//   Mensal: anual = (premio_mensal / 0,0833) * 1,0038
+//   Anual:  anual =  premio_anual              * 1,0038
+const IOF_FACTOR = 1.0038;
+const MENSAL_TO_ANUAL = 1/0.0833; // ≈ 12,005
+function convertePremioAnual(premioBruto, periodicidade){
+  if(premioBruto==null) return null;
+  if(periodicidade==='anual') return premioBruto * IOF_FACTOR;
+  return (premioBruto * MENSAL_TO_ANUAL) * IOF_FACTOR;
+}
+
+function diffYearsInt(d1, d2){
+  // Anos completos entre d1 e d2 (d1 < d2)
+  let years = d2.getFullYear() - d1.getFullYear();
+  const m = d2.getMonth() - d1.getMonth();
+  if(m < 0 || (m===0 && d2.getDate() < d1.getDate())) years--;
+  return Math.max(0, years);
+}
+
+// ─── Modal helper ───
+function showModal(title, msg, actions){
+  document.getElementById('modal-title').textContent = title;
+  document.getElementById('modal-msg').innerHTML = msg;
+  const root = document.getElementById('modal-actions');
+  root.innerHTML = '';
+  actions.forEach(a=>{
+    const b = document.createElement('button');
+    b.className = a.cls || 'btn btn-ghost';
+    b.textContent = a.label;
+    b.onclick = ()=>{ closeModal(); a.fn && a.fn(); };
+    root.appendChild(b);
+  });
+  document.getElementById('modal').classList.add('show');
+}
+function closeModal(){ document.getElementById('modal').classList.remove('show'); }
+document.getElementById('modal').addEventListener('click', e=>{
+  if(e.target.id==='modal') closeModal();
+});
+
+// ─── Upload PDF handler ───
+const upZone = document.getElementById('upload-zone');
+const pdfInput = document.getElementById('pdf-file');
+upZone.addEventListener('dragover', e=>{e.preventDefault(); upZone.classList.add('drag');});
+upZone.addEventListener('dragleave', ()=> upZone.classList.remove('drag'));
+upZone.addEventListener('drop', e=>{
+  e.preventDefault(); upZone.classList.remove('drag');
+  const f = e.dataTransfer.files[0];
+  if(f) handlePdfFile(f);
+});
+pdfInput.addEventListener('change', e=>{
+  const f = e.target.files[0];
+  if(f) handlePdfFile(f);
+});
+
+async function handlePdfFile(file){
+  if(!file.name.toLowerCase().endsWith('.pdf')){
+    showModal('Arquivo inválido','Selecione um arquivo PDF.',[{label:'OK',cls:'btn'}]);
+    return;
+  }
+  let parsed;
+  try {
+    parsed = await parsePdfFile(file);
+  } catch(e){
+    showModal('Erro ao ler PDF', `<code style="font-size:11px;color:#E24B4A;">${e.message}</code>`,
+      [{label:'OK',cls:'btn'}]);
+    return;
+  }
+  pendingImport = parsed;
+  pdfInput.value = ''; // permite re-upload do mesmo arquivo
+  renderImportPreview(parsed);
+}
+
+function renderImportPreview(p){
+  const wrap = document.getElementById('import-preview-wrap');
+  wrap.style.display='block';
+  // Esconder lista enquanto há preview
+  document.getElementById('ativo-list-wrap').style.display='none';
+  document.getElementById('ativo-empty').style.display='none';
+
+  const cell = (k,v,warn=false) => `
+    <div class="extracted-cell">
+      <div class="k">${k}</div>
+      <div class="v ${warn?'warn':''}">${v||'<span style="color:#E24B4A;">não encontrado</span>'}</div>
+    </div>
+  `;
+  const errs = p.errors.length
+    ? `<div class="warning-banner">⚠ <strong>Atenção:</strong> ${p.errors.join(' · ')}. Verifique o PDF ou ajuste os campos abaixo manualmente antes de salvar.</div>`
+    : '';
+
+  const premioAnualCalc = convertePremioAnual(p.premioBruto, p.periodicidade);
+  const periodWarn = p.periodicidade==='mensal'
+    ? '(mensal · convertido)'
+    : '(anual · com IOF)';
+
+  wrap.innerHTML = `
+    <div class="import-preview">
+      <h3>Espelho importado · revisão</h3>
+      <div class="sub">Conferir dados extraídos do PDF e completar os campos abaixo.</div>
+      ${errs}
+      <div class="extracted-grid">
+        ${cell('Apólice', p.apolice)}
+        ${cell('Nome', p.nome)}
+        ${cell('Data nascimento', p.dataNascimento)}
+        ${cell('Sexo', p.sexo==='M'?'Masculino':p.sexo==='F'?'Feminino':null)}
+        ${cell('Idade na emissão', p.idadeEmissao!=null?p.idadeEmissao+' anos':null)}
+        ${cell('Data emissão', p.dataEmissao)}
+        ${cell('Produto', p.produto)}
+        ${cell('CS atual (espelho)', p.csAtual!=null?fmtBRLfull(p.csAtual):null)}
+        ${cell('Prêmio líquido '+periodWarn, p.premioBruto!=null?fmtBRLfull(p.premioBruto):null,true)}
+        ${cell('Prêmio anual c/ IOF (calc.)', premioAnualCalc!=null?fmtBRLfull(premioAnualCalc):null)}
+      </div>
+      <div class="input-grid" style="margin-bottom:14px;">
+        <div class="input-field">
+          <label>CPF ${p.cpf ? '' : '<strong style="color:var(--accent);">— informe manualmente</strong>'}</label>
+          <input type="text" id="imp-cpf" maxlength="14"
+                 placeholder="000.000.000-00"
+                 value="${p.cpf ? fmtCPF(p.cpf) : ''}"
+                 style="${!p.cpf ? 'border-color:var(--accent);' : ''}"
+                 autocomplete="off">
+          <span class="input-help">Formato: 000.000.000-00</span>
+        </div>
+        <div class="input-field">
+          <label>Nome completo ${p.nome ? '' : '<strong style="color:var(--accent);">— verifique</strong>'}</label>
+          <input type="text" id="imp-nome" maxlength="80"
+                 placeholder="Nome conforme apólice"
+                 value="${p.nome || ''}"
+                 style="${!p.nome ? 'border-color:var(--accent);' : ''}"
+                 autocomplete="off">
+          <span class="input-help">Corrigir se necessário</span>
+        </div>
+        <div class="input-field">
+          <label>CS Emissão (Y1) — R$ <strong style="color:var(--accent);">obrigatório</strong></label>
+          <input type="number" id="imp-cs-emissao" min="0" step="100" placeholder="Ex: 50000.00">
+          <span class="input-help">Capital segurado no dia da emissão</span>
+        </div>
+        <div class="input-field">
+          <label>Resgate atual (R$) — opcional</label>
+          <input type="number" id="imp-resgate" min="0" step="0.01" placeholder="0,00">
+          <span class="input-help">Valor de resgate informado pela seguradora hoje</span>
+        </div>
+        <div class="input-field">
+          <label>IPCA projetado (%) — futuro</label>
+          <input type="number" id="imp-ipca" value="5.14" step="0.01">
+          <span class="input-help">Para anos após o atual</span>
+        </div>
+        <div class="input-field">
+          <label>CDI (%)</label>
+          <input type="number" id="imp-cdi" value="9.9" step="0.01">
+        </div>
+        <div class="input-field">
+          <label>Classe de Ajuste</label>
+          <select id="imp-classe"><option value="STANDARD">Standard</option></select>
+        </div>
+      </div>
+      <div class="input-row">
+        <button class="btn" onclick="confirmarImport()">⊳ Calcular &amp; Salvar</button>
+        <button class="btn btn-ghost" onclick="cancelarImport()">cancelar</button>
+        <span class="msg" id="msg-import"></span>
+      </div>
+    </div>
+  `;
+
+  // Formatação automática do CPF enquanto o usuário digita
+  const cpfInput = document.getElementById('imp-cpf');
+  cpfInput.addEventListener('input', function(){
+    let v = this.value.replace(/\D/g,'').slice(0,11);
+    if(v.length > 9)      v = v.slice(0,3)+'.'+v.slice(3,6)+'.'+v.slice(6,9)+'-'+v.slice(9);
+    else if(v.length > 6) v = v.slice(0,3)+'.'+v.slice(3,6)+'.'+v.slice(6);
+    else if(v.length > 3) v = v.slice(0,3)+'.'+v.slice(3);
+    this.value = v;
+  });
+}
+
+function cancelarImport(){
+  pendingImport = null;
+  document.getElementById('import-preview-wrap').style.display='none';
+  document.getElementById('import-preview-wrap').innerHTML='';
+  renderAtivoList();
+}
+
+function confirmarImport(){
+  const p = pendingImport;
+  if(!p) return;
+  const csEmissao = parseFloat(document.getElementById('imp-cs-emissao').value);
+  if(!csEmissao || csEmissao<=0){
+    showMsg('msg-import','Informe o CS de emissão (Y1)','err');
+    return;
+  }
+  // CPF vem SEMPRE do input manual (pré-preenchido pelo parser quando encontrado)
+  const cpfRaw = document.getElementById('imp-cpf').value.replace(/\D/g,'');
+  if(cpfRaw.length !== 11){
+    showMsg('msg-import','CPF inválido — informe os 11 dígitos (000.000.000-00)','err');
+    document.getElementById('imp-cpf').focus();
+    return;
+  }
+  // Nome vem do input (pré-preenchido pelo parser, corrigível)
+  const nomeInput = document.getElementById('imp-nome').value.trim();
+  if(!nomeInput){
+    showMsg('msg-import','Informe o nome do segurado','err');
+    document.getElementById('imp-nome').focus();
+    return;
+  }
+  // Atualizar p com os valores do input (sobrescreve o parser)
+  p.cpf = cpfRaw;
+  p.nome = nomeInput;
+
+  // Verificar erros restantes (CPF já foi resolvido pelo input manual)
+  const criticalErrors = p.errors.filter(e => !e.toLowerCase().includes('cpf'));
+  if(criticalErrors.length){
+    showMsg('msg-import','Corrija os erros críticos antes de salvar: '+criticalErrors.join(', '),'err');
+    return;
+  }
+  const ipca = parseFloat(document.getElementById('imp-ipca').value)/100 || 0;
+  const cdi  = parseFloat(document.getElementById('imp-cdi').value)/100 || 0;
+  const classe = document.getElementById('imp-classe').value;
+  // Resgate atual é opcional — se vazio, fica null
+  const resgRaw = document.getElementById('imp-resgate').value.trim();
+  const resgateAtual = resgRaw==='' ? null : parseFloat(resgRaw);
+  if(resgateAtual!=null && (isNaN(resgateAtual) || resgateAtual<0)){
+    showMsg('msg-import','Valor de resgate inválido','err');
+    return;
+  }
+
+  // Verificações de duplicidade
+  loadAtivos();
+  const sameApolice = ATIVOS.find(a => a.apolice === p.apolice);
+  const sameCpf = ATIVOS.filter(a => a.cpf === p.cpf && a.apolice !== p.apolice);
+
+  const proceed = () => {
+    const dataEmissao = parseBRDate(p.dataEmissao);
+    const dob = parseBRDate(p.dataNascimento);
+    // Idade na emissão (inteira, completa)
+    const idadeEmissao = p.idadeEmissao!=null ? p.idadeEmissao : diffYearsInt(dob, dataEmissao);
+    // Prêmio anual: (mensal/0,0833)*1,0038  ou  anual*1,0038
+    const premioAnualAtual = convertePremioAnual(p.premioBruto, p.periodicidade);
+
+    const ativo = {
+      id: sameApolice ? sameApolice.id : ('atv_'+Date.now()),
+      apolice: p.apolice,
+      nome: p.nome,
+      cpf: p.cpf,
+      sexo: p.sexo,
+      produto: p.produto,
+      classe,
+      dob: dob.toISOString(),
+      dataEmissao: dataEmissao.toISOString(),
+      idadeEmissao,
+      csAtual: p.csAtual,
+      csEmissao: csEmissao,
+      resgateAtual: resgateAtual, // input usuário (opcional)
+      premioPeriodicidade: p.periodicidade,
+      premioBruto: p.premioBruto,
+      premioAnualAtual,
+      ipca, cdi,
+      criadoEm: sameApolice ? sameApolice.criadoEm : new Date().toISOString(),
+      atualizadoEm: new Date().toISOString(),
+    };
+    if(sameApolice){
+      const idx = ATIVOS.findIndex(a=>a.id===sameApolice.id);
+      ATIVOS[idx] = ativo;
+    } else {
+      ATIVOS.push(ativo);
+    }
+    saveAtivos();
+    pendingImport = null;
+    document.getElementById('import-preview-wrap').style.display='none';
+    document.getElementById('import-preview-wrap').innerHTML='';
+    abrirAtivoApolice(ativo.id);
+  };
+
+  if(sameApolice){
+    showModal(
+      'Apólice já cadastrada',
+      `A apólice <strong>${p.apolice}</strong> de <strong>${sameApolice.nome}</strong> já está cadastrada
+       (criada em ${new Date(sameApolice.criadoEm).toLocaleDateString('pt-BR')}).
+       Deseja <strong>substituir</strong> com os dados deste novo espelho?`,
+      [
+        {label:'cancelar', cls:'btn btn-ghost'},
+        {label:'sim, substituir', cls:'btn', fn: proceed},
+      ]
+    );
+  } else if(sameCpf.length){
+    const lst = sameCpf.map(a=>`#${a.apolice} (${a.produto})`).join(', ');
+    showModal(
+      'CPF já tem outras apólices',
+      `O CPF <strong>${fmtCPF(p.cpf)}</strong> já tem outras apólices cadastradas: ${lst}.
+       Deseja cadastrar a apólice <strong>${p.apolice}</strong> como um novo ativo do mesmo cliente?`,
+      [
+        {label:'cancelar', cls:'btn btn-ghost'},
+        {label:'sim, cadastrar novo', cls:'btn', fn: proceed},
+      ]
+    );
+  } else {
+    proceed();
+  }
+}
+
+// ─── List render with search ───
+function renderAtivoList(query=''){
+  loadAtivos();
+  const wrapEmpty = document.getElementById('ativo-empty');
+  const wrapList = document.getElementById('ativo-list-wrap');
+  const wrapDet = document.getElementById('ativo-detail-wrap');
+  wrapDet.style.display='none';
+  document.getElementById('import-preview-wrap').style.display='none';
+
+  if(!ATIVOS.length){
+    wrapEmpty.style.display='block';
+    wrapList.style.display='none';
+    return;
+  }
+  wrapEmpty.style.display='none';
+  wrapList.style.display='block';
+
+  // Filtra
+  const q = query.toLowerCase().trim();
+  const filtered = q ? ATIVOS.filter(a => {
+    return (a.apolice||'').includes(q)
+      || (a.nome||'').toLowerCase().includes(q)
+      || (a.cpf||'').includes(q.replace(/\D/g,''))
+      || (a.cpf||'').includes(q);
+  }) : ATIVOS;
+
+  document.getElementById('ativo-list-title').innerHTML =
+    `Ativos salvos <span style="color:var(--muted);font-weight:400;">· ${filtered.length} de ${ATIVOS.length}</span>`;
+
+  // Sort: mais recentemente atualizado primeiro
+  const sorted = [...filtered].sort((a,b)=> new Date(b.atualizadoEm||b.criadoEm) - new Date(a.atualizadoEm||a.criadoEm));
+
+  const list = document.getElementById('ativo-list');
+  if(!sorted.length){
+    list.innerHTML = `<div class="empty-state" style="padding:30px 20px;"><p>Nenhum ativo encontrado para "<strong>${query}</strong>".</p></div>`;
+    return;
+  }
+  list.innerHTML = sorted.map(a=>{
+    const emis = a.dataEmissao ? new Date(a.dataEmissao).toLocaleDateString('pt-BR') : '—';
+    const upd  = new Date(a.atualizadoEm || a.criadoEm).toLocaleDateString('pt-BR');
+    return `<div class="ativo-card" onclick="abrirAtivoApolice('${a.id}')">
+      <div class="left">
+        <div class="name">${a.nome||'(sem nome)'}</div>
+        <div class="ids">
+          <span>apólice <strong>${a.apolice||'—'}</strong></span>
+          <span>CPF <strong>${fmtCPF(a.cpf)||'—'}</strong></span>
+          <span>CS atual <strong>${a.csAtual?fmtBRLcompact(a.csAtual):'—'}</strong></span>
+        </div>
+      </div>
+      <div class="right">
+        <span class="badge-prod">${a.produto||'—'}</span>
+        <div class="meta-dates">emitida ${emis}<br>atualizada ${upd}</div>
+        <button class="btn" style="margin-top:6px;padding:5px 14px;font-size:10px;"
+                onclick="event.stopPropagation();abrirAtivoApolice('${a.id}')">
+          Abrir →
+        </button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+document.getElementById('ativo-search').addEventListener('input', e=>{
+  renderAtivoList(e.target.value);
+});
+
+// ─── Calcular IPCA Apólice ───
+function computeIpcaApolice(csAtual, csEmissao, dataEmissao, today=new Date()){
+  if(!csEmissao || !csAtual || !dataEmissao) return {ipca:0, anos:0};
+  const anos = diffYearsInt(dataEmissao, today);
+  if(anos<=0) return {ipca:0, anos:0};
+  const ipca = Math.pow(csAtual / csEmissao, 1/anos) - 1;
+  return {ipca, anos};
+}
+
+// IPCA PMBAC: taxa implícita do resgate real sobre o resgate nominal (sem IPCA) do DB2
+// Fórmula: ((resgateAtual / resgNomYn)^(1/anos)) - 1
+// resgNomYn = csEmissao × resgUnit[anoUltCompleto] / 1000  (valor DB2 sem correção IPCA)
+function calcIPCAPMBAC(csEmissao, resgateAtual, resgNomYn, anos){
+  if(!csEmissao || !resgateAtual || !resgNomYn || anos<=0) return {taxa:0, str:'—'};
+  if(resgateAtual<=0 || resgNomYn<=0) return {taxa:0, str:'—'};
+  const taxa = Math.pow(resgateAtual / resgNomYn, 1/anos) - 1;
+  if(isNaN(taxa) || !isFinite(taxa)) return {taxa:0, str:'—'};
+  return {taxa, str:(taxa*100).toFixed(2).replace('.',',')+'%'};
+}
+
+// Backward compat
+function calcIPCAPMAC(csEmissao, resgateAtual, anos){
+  if(!csEmissao || !resgateAtual || anos<=0) return '—';
+  const taxa = Math.pow(resgateAtual/csEmissao, 1/anos)-1;
+  if(isNaN(taxa)||!isFinite(taxa)) return '—';
+  return (taxa*100).toFixed(2).replace('.',',')+'%';
+}
+
+// ─── Abrir ativo (modo apólice) ───
+function abrirAtivoApolice(id){
+  try {
+  loadAtivos();
+  const a = ATIVOS.find(x=>x.id===id);
+  if(!a){
+    console.error('Ativo não encontrado:', id);
+    return;
+  }
+  currentAtivoId = id;
+
+  // Mostrar o container imediatamente
+  document.getElementById('ativo-empty').style.display='none';
+  document.getElementById('ativo-list-wrap').style.display='none';
+  document.getElementById('import-preview-wrap').style.display='none';
+  document.getElementById('ativo-detail-wrap').style.display='block';
+  document.getElementById('atv-title').textContent = `${a.nome||'(sem nome)'} · apólice ${a.apolice||'—'}`;
+
+  // Validação defensiva — campos obrigatórios para renderizar
+  if(!a.csEmissao || !a.csAtual || !a.produto || !a.sexo || !a.idadeEmissao){
+    document.getElementById('atv-meta').innerHTML = '';
+    document.getElementById('atv-report').innerHTML = `
+      <div class="warning-banner" style="border-color:#E24B4A;">
+        <strong>Dados incompletos neste ativo.</strong> Reimporte o espelho PDF para atualizar.<br>
+        <small>Faltando: ${[!a.csEmissao&&'CS emissão',!a.csAtual&&'CS atual',!a.produto&&'produto',!a.sexo&&'sexo',!a.idadeEmissao&&'idade emissão'].filter(Boolean).join(', ')}</small>
+      </div>`;
+    return;
+  }
+
+  const dataEmissao = new Date(a.dataEmissao);
+  const dob = new Date(a.dob);
+  const today = new Date();
+  const idadeAtual = diffYearsInt(dob, today);
+
+  // Calcular IPCA Apólice
+  const {ipca: ipcaApolice, anos: anosCorridos} = computeIpcaApolice(a.csAtual, a.csEmissao, dataEmissao, today);
+
+  // Recalcula. Idade no Y1 = idadeEmissao
+  // Garantir defaults para campos que podem não existir em ativos antigos
+  const ipcaProj0 = (typeof a.ipca === 'number' && !isNaN(a.ipca)) ? a.ipca : 0.0514;
+  const cdiVal    = (typeof a.cdi  === 'number' && !isNaN(a.cdi))  ? a.cdi  : 0.099;
+
+  // CORREÇÃO: dados do espelho (csAtual, premioAnualAtual) representam o ÚLTIMO ANO COMPLETO
+  // Ex: 6 anos completos → anoAtualIdx = 5 (0-based, Y6), "hoje" está entre Y6 e Y7
+  const ultimoAnoCompleto = anosCorridos;
+  const anoAtualIdx_real  = anosCorridos - 1;
+
+  // Calcular IPCA PMBAC ANTES de buildCalc (usado dentro do calcularDB3)
+  const resgUnit_apolice = getResgateUnitario(a.produto, a.classe||'STANDARD', a.sexo, a.idadeEmissao);
+  const resgNomYultCompleto = resgUnit_apolice
+    ? a.csEmissao * (resgUnit_apolice[anoAtualIdx_real] || 0) / 1000
+    : 0;
+  const pmbackCalc = (a.resgateAtual && a.resgateAtual > 0 && resgNomYultCompleto > 0)
+    ? calcIPCAPMBAC(a.csEmissao, a.resgateAtual, resgNomYultCompleto, anosCorridos)
+    : {taxa: 0, str: '—'};
+
+  const buildCalc = (ipcaProj) => calcularDB3({
+    produto: a.produto, sexo: a.sexo, classe: a.classe||'STANDARD',
+    cs: a.csEmissao, ipca: ipcaProj, cdi: cdiVal,
+    idadeInicio: a.idadeEmissao,
+    apolice: {
+      csEmissao: a.csEmissao,
+      csAtual: a.csAtual,
+      resgateAtual: a.resgateAtual,
+      premioAnualEmissao: a.csEmissao * (getPremioUnitario(a.produto, a.classe||'STANDARD', a.sexo, a.idadeEmissao)||0) / 1000,
+      premioAnualAtual: a.premioAnualAtual,
+      ipcaApolice,
+      ipcaPMBAC: pmbackCalc.taxa,
+      anoAtualIdx: anoAtualIdx_real,
+      dataEmissao,
+    }
+  });
+  let calc = buildCalc(ipcaProj0);
+
+  // Cabeçalho compacto: 3 cards
+  const meta = document.getElementById('atv-meta');
+  meta.innerHTML = `
+    <div class="sg-cell">
+      <div class="yr">Identificação</div>
+      <div class="row"><span class="k">Apólice</span><span class="v">${a.apolice}</span></div>
+      <div class="row"><span class="k">CPF</span><span class="v">${fmtCPF(a.cpf)}</span></div>
+      <div class="row"><span class="k">Produto</span><span class="v">${a.produto} · ${a.classe||'STANDARD'} · ${a.sexo}</span></div>
+      <div class="row"><span class="k">Emissão</span><span class="v">${dataEmissao.toLocaleDateString('pt-BR')}</span></div>
+    </div>
+    <div class="sg-cell">
+      <div class="yr">Idades</div>
+      <div class="row"><span class="k">Idade na emissão</span><span class="v">${a.idadeEmissao} anos</span></div>
+      <div class="row"><span class="k">Idade atual</span><span class="v">${idadeAtual} anos</span></div>
+      <div class="row"><span class="k">Anos corridos</span><span class="v">${anosCorridos}</span></div>
+      <div class="row"><span class="k">Atualizado em</span><span class="v">${new Date(a.atualizadoEm||a.criadoEm).toLocaleDateString('pt-BR')}</span></div>
+    </div>
+    <div class="sg-cell">
+      <div class="yr">Apólice · valores</div>
+      <div class="row"><span class="k">CS na emissão</span><span class="v">${fmtBRLfull(a.csEmissao)}</span></div>
+      <div class="row"><span class="k">CS atual (espelho)</span><span class="v">${fmtBRLfull(a.csAtual)}</span></div>
+      <div class="row"><span class="k">Prêmio (${a.premioPeriodicidade})</span><span class="v">${fmtBRLfull(a.premioBruto)}</span></div>
+      <div class="row"><span class="k">Prêmio anual</span><span class="v">${fmtBRLfull(a.premioAnualAtual)}</span></div>
+    </div>
+  `;
+
+  if(calc.error){
+    document.getElementById('atv-report').innerHTML = `<div class="warning-banner">${calc.error}</div>`;
+    return;
+  }
+
+  // Montar o objeto apolice completo para o buildReport
+  const apoInputBase = {
+    csEmissao: a.csEmissao,
+    csAtual: a.csAtual,
+    resgateAtual: a.resgateAtual,
+    ipcaApolice,
+    ipcaPMBAC: pmbackCalc.taxa,
+    anoAtualIdx: anoAtualIdx_real,
+    dataEmissao,
+    premioAnualAtual: a.premioAnualAtual,
+  };
+
+  // IPCA PMAC: calculado sobre o resgate (opcional — só aparece se resgateAtual foi informado)
+  // Fórmula: ((Resgate_atual / Resgate_Y1_teórico)^(1/anos)) - 1
+  // Resgate_Y1_teórico = csEmissao * resgUnit[0] / 1000 (valor de resgate no 1º aniversário)
+  const ipcaPMAC = null; // será calculado via handler do input abaixo
+
+  // Cards IPCA Apólice e IPCA PMBAC lado a lado
+  const hasPMBAC = a.resgateAtual && a.resgateAtual > 0 && pmbackCalc.str !== '—';
+  document.getElementById('atv-report').innerHTML = `
+    <div style="display:grid;grid-template-columns:${hasPMBAC?'1fr 1fr':'1fr'};gap:16px;margin-bottom:16px;">
+
+      <div class="ipca-apolice-card" style="margin-bottom:0;">
+        <div>
+          <div class="ipca-lbl">IPCA Apólice (medido · CS)</div>
+          <div class="ipca-num">${(ipcaApolice*100).toFixed(2).replace('.',',')}%</div>
+          <div class="ipca-sub">
+            Implícito entre CS emissão (${fmtBRLfull(a.csEmissao)}) e CS atual no Y${ultimoAnoCompleto}
+            (${fmtBRLfull(a.csAtual)}) — ${anosCorridos} ano(s) completo(s).
+          </div>
+        </div>
+        <div class="ipca-input-block">
+          <label>IPCA projetado (futuro)</label>
+          <input type="number" id="atv-ipca-proj" value="${(ipcaProj0*100).toFixed(2)}" step="0.01">
+          <span class="help">% a.a. a partir de Y${ultimoAnoCompleto+1}</span>
+        </div>
+      </div>
+
+      ${hasPMBAC ? `
+      <div class="ipca-apolice-card" style="margin-bottom:0;border-color:var(--c3);box-shadow:0 0 0 4px color-mix(in srgb,var(--c3) 8%,transparent);">
+        <div>
+          <div class="ipca-lbl" style="color:var(--c3);">IPCA PMBAC (medido · Resgate)</div>
+          <div class="ipca-num" style="color:var(--c3);">${pmbackCalc.str}</div>
+          <div class="ipca-sub">
+            Resgate nominal Y${ultimoAnoCompleto} sem IPCA: ${fmtBRLfull(resgNomYultCompleto)} (DB2).
+            Resgate real Y${ultimoAnoCompleto}: ${fmtBRLfull(a.resgateAtual)} (informado).
+            Diferença implica taxa de ${pmbackCalc.str} a.a.
+            <br>Usado para projetar Resgate real a partir de Y${ultimoAnoCompleto+1}.
+          </div>
+        </div>
+        <div class="ipca-input-block">
+          <label>Resgate Y${ultimoAnoCompleto} informado</label>
+          <div style="font-family:'DM Mono',monospace;font-size:13px;font-weight:500;color:var(--text);padding:8px 12px;background:var(--surface);border:1px solid var(--border);border-radius:8px;text-align:center;">${fmtBRLfull(a.resgateAtual)}</div>
+          <span class="help" style="color:var(--muted-2);">Para alterar, reimporte o espelho</span>
+        </div>
+      </div>
+      ` : ''}
+    </div>
+    <div id="atv-mount"></div>
+  `;
+
+  // Re-render quando usuário muda IPCA projetado — só as séries futuras mudam
+  document.getElementById('atv-ipca-proj').addEventListener('change', (e)=>{
+    const v = parseFloat(e.target.value)/100 || 0;
+    a.ipca = v;
+    calc = buildCalc(v);
+    const mnt = document.getElementById('atv-mount');
+    if(mnt) mnt.innerHTML = '';
+    requestAnimationFrame(()=>{
+      try {
+        buildReport({
+          produto: a.produto, sexo: a.sexo, cs: a.csEmissao,
+          ipca: v, cdi: cdiVal, idadeInicio: a.idadeEmissao,
+          apolice: {...apoInputBase},
+        }, calc, 'atv-mount');
+      } catch(err) {
+        console.error('[IPCA change] buildReport error:', err);
+      }
+    });
+  });
+
+  // Render inicial com rAF para garantir que o DOM do atv-mount está pronto
+  requestAnimationFrame(()=>{
+    try {
+      buildReport({
+        produto: a.produto, sexo: a.sexo, cs: a.csEmissao,
+        ipca: ipcaProj0, cdi: cdiVal, idadeInicio: a.idadeEmissao,
+        apolice: {...apoInputBase},
+      }, calc, 'atv-mount');
+    } catch(err) {
+      console.error('[abrirAtivoApolice] buildReport error:', err);
+      const mnt = document.getElementById('atv-mount');
+      if(mnt) mnt.innerHTML = `<div class="warning-banner">Erro ao renderizar: ${err.message}<br><small>Abra o console (F12) para detalhes.</small></div>`;
+    }
+  });
+  } catch(outerErr) {
+    console.error('[abrirAtivoApolice] erro geral:', outerErr);
+    const rep = document.getElementById('atv-report');
+    if(rep) rep.innerHTML = `<div class="warning-banner" style="border-color:#E24B4A;">
+      <strong>Erro ao abrir ativo:</strong> ${outerErr.message}
+      <br><small style="color:var(--muted);">${outerErr.stack?.split('\n')[1]||''}</small>
+    </div>`;
+  }
+}
+
+function salvarAlteracoesAtivo(){
+  if(!currentAtivoId) return;
+  loadAtivos();
+  const a = ATIVOS.find(x=>x.id===currentAtivoId);
+  if(!a) return;
+  // ipca já foi atualizado em memória pelo handler do input
+  a.atualizadoEm = new Date().toISOString();
+  saveAtivos();
+  showMsg('msg-atv','Alterações salvas ✓','ok');
+}
+
+function voltarParaLista(){
+  currentAtivoId = null;
+  destroyCharts();
+  renderAtivoList();
+}
+
+function excluirAtivo(){
+  if(!currentAtivoId) return;
+  const a = ATIVOS.find(x=>x.id===currentAtivoId);
+  showModal(
+    'Excluir ativo',
+    `Excluir definitivamente a apólice <strong>${a.apolice}</strong> de <strong>${a.nome}</strong>? Esta ação não pode ser desfeita.`,
+    [
+      {label:'cancelar', cls:'btn btn-ghost'},
+      {label:'excluir', cls:'btn', fn:()=>{
+        ATIVOS = ATIVOS.filter(x=>x.id!==currentAtivoId);
+        saveAtivos();
+        voltarParaLista();
+      }},
+    ]
+  );
+}
+
+// ═════════════════════════ NAV ═════════════════════════
+document.querySelectorAll('.scn-btn').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('.scn-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    document.querySelectorAll('.scn-panel').forEach(p=>p.classList.remove('active'));
+    const target = btn.dataset.scn;
+    document.getElementById('scn-'+target).classList.add('active');
+    if(target==='acompanhar') renderAtivoList();
+  });
+});
+
+// ═════════════════════════ INIT ═════════════════════════
+applyTheme();
+tickClock();
+setInterval(tickClock, 30*1000);
+loadAtivos();
+updatePremioPreview();
+fetchGeoCity(); // pede localização real do dispositivo
+
+// Se já há ativos salvos, pré-renderizar a lista (usuário pode clicar sem trocar aba)
+if(ATIVOS.length) renderAtivoList();
+
+// Auto-trigger an initial calculation so the user sees something on load
+setTimeout(()=>calcular(), 80);
+</script>
+</body>
+</html>
